@@ -2,7 +2,7 @@
 type: number-check
 title: "Table de 3"
 generator: "multiplicationSimple"
-repeat: 10
+repeat: 6
 params:
   minA: 3
   maxA: 3

@@ -5,5 +5,5 @@ generator: tracerGrille
 params:
   task: [parallel, perp]
   slopes: axis
-repeat: 3
+repeat: 2
 ---

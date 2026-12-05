@@ -2,7 +2,7 @@
 type: magic-color
 title: "Colorie les multiples de 9 en rouge, les autres en blanc."
 generator: magicColorGrid
-repeat: 3
+repeat: 1
 params:
   rule: multiples-of
   value: 9

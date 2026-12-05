@@ -2,7 +2,7 @@
 type: number-check
 title: "Par combien a-t-on multiplié ?"
 generator: multDivTrou
-repeat: 8
+repeat: 2
 params:
   powers: [10, 100, 1000]
   minDec: 1

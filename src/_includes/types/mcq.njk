@@ -5,14 +5,14 @@
   </template>
   {# Operation (e.g. numbers to estimate) #}
   <div x-show="cur.operation" class="js-mcq-opbox text-center mb-2">
-    <span :style="kid ? '--n:' + symbolCount(cur.operation) : ''" class="js-mcq-op text-4xl sm:text-5xl font-extrabold text-content-default tracking-wide" x-text="cur.operation"></span>
+    <span :style="kid || isPictoRow(cur.operation) ? '--n:' + symbolCount(cur.operation) : ''" :class="isPictoRow(cur.operation) && 'js-mcq-picto'" class="js-mcq-op text-4xl sm:text-5xl font-extrabold text-content-default tracking-wide" x-text="cur.operation"></span>
   </div>
 
   {# Question body #}
-  <div x-show="cur.body" x-html="cur.body" class="prose dark:prose-invert text-sm text-center mb-4 max-w-none text-content-subtle"></div>
+  <div x-show="cur.body" x-html="cur.body" class="prose dark:prose-invert text-lg leading-normal text-center mb-4 max-w-none text-pretty text-content-default [&_p]:my-2 [&>:first-child]:mt-0"></div>
 
   {# Choices #}
-  <div class="grid gap-2" :class="cur.mcqCompact && cur.mcqChoices.length > 3 ? 'grid-cols-2' : 'grid-cols-1'">
+  <div class="grid gap-2" :class="(cur.mcqCompact || cur.mcqGrid) && cur.mcqChoices.length > 3 ? 'grid-cols-2' : 'grid-cols-1'">
     <template x-for="(choice, i) in cur.mcqChoices" :key="i">
       <button
         type="button"
@@ -20,9 +20,9 @@
         :disabled="solved"
         class="js-mcq-choice w-full px-4 py-3 rounded-xl border-2 font-medium transition-all"
         :class="{
-          'col-span-2': cur.mcqCompact && cur.mcqChoices.length > 3 && cur.mcqChoices.length % 2 === 1 && i === cur.mcqChoices.length - 1,
-          'text-center text-2xl': cur.mcqCompact || /^\d+\s*\/\s*\d+$/.test(choice),
-          'text-left text-base': !cur.mcqCompact && !/^\d+\s*\/\s*\d+$/.test(choice),
+          'col-span-2': (cur.mcqCompact || cur.mcqGrid) && cur.mcqChoices.length > 3 && cur.mcqChoices.length % 2 === 1 && i === cur.mcqChoices.length - 1,
+          'text-center text-xl': cur.mcqCompact || /^\d+\s*\/\s*\d+$/.test(choice),
+          'text-left text-lg': !cur.mcqCompact && !/^\d+\s*\/\s*\d+$/.test(choice),
           'border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300':
             solved && i === cur.mcqAnswer,
           'border-red-400 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 animate-shake':

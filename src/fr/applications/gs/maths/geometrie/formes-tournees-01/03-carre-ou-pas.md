@@ -10,5 +10,5 @@ params:
   count: 6
   answers: [2, 3]
   among: [losange, rectangle, triangle]
-repeat: 3
+repeat: 2
 ---

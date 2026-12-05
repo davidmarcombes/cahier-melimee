@@ -2,7 +2,7 @@
 type: number-check
 title: "Ranger dans des boîtes"
 generator: problemesDivision
-repeat: 6
+repeat: 1
 params:
   mode: ranger
   reste: true

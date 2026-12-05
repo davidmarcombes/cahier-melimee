@@ -2,7 +2,7 @@
 type: number-check
 title: "Calcule les deux. Les parenthèses changent-elles le résultat ?"
 generator: calculPriorites
-repeat: 5
+repeat: 1
 params:
   mode: comparer
   div: true

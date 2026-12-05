@@ -60,6 +60,41 @@
       },
     },
 
+    // Area model: a × b drawn as a rectangle cut along the place values of a (and of b when
+    // splitB, default for b ≥ 10); the pupil writes each part's product, then the total.
+    // a / b: a number, a list to draw from, or minA–maxA / minB–maxB.
+    multiplicationRectangle: {
+      generate: (params = {}) => {
+        const pick = (v, lo, hi) => (Array.isArray(v) ? randItem(v) : (v ?? rand(lo, hi)));
+        const parts = (n) =>
+          String(n)
+            .split('')
+            .map((d, i, all) => Number(d) * 10 ** (all.length - 1 - i))
+            .filter((v) => v > 0);
+        let a, b, cols, rows;
+        for (let tries = 0; tries < 50; tries++) {
+          a = pick(params.a, params.minA ?? 12, params.maxA ?? 99);
+          b = pick(params.b, params.minB ?? 2, params.maxB ?? 9);
+          cols = parts(a);
+          rows = (params.splitB ?? b >= 10) ? parts(b) : [b];
+          if (cols.length > 1) break;
+        }
+        if (cols.length < 2) throw new Error(`multiplicationRectangle: ${a} has a single part`);
+        let idx = 0;
+        const table = {
+          headerCol: true,
+          headers: ['×', ...cols.map(String)],
+          rows: rows.map((r) => [
+            { value: String(r) },
+            ...cols.map((c) => ({ blank: true, idx: idx++, answer: String(c * r) })),
+          ]),
+        };
+        table.area = { a, b, cols, rows, total: { blank: true, idx: idx++, answer: String(a * b) } };
+        table.blankCount = idx;
+        return { type: 'fill-table', table };
+      },
+    },
+
     partagerEquitable: {
       generate: (params = {}) => {
         const EMOJIS = ['🍎', '🍬', '🏀', '⭐', '🌸', '🎈', '🍓', '🐣', '🌼', '🍕'];
@@ -76,6 +111,41 @@
           answers,
           body: `<p class="text-xl mt-2">${parts} × ...... = ${total}</p>`,
         };
+      },
+    },
+
+    // estimerQuotient: mcq — « sans poser la division », the result closest to a ÷ b among the same leading
+    //   digit at four sizes (6, 60, 600, 6 000): the estimate comes from a compatible number (4 236 ÷ 7 ≈
+    //   4 200 ÷ 7 = 600). params: divisor ([3, 9]; CM2 [12, 48] two digits), digits (quotient digits, [2, 3])
+    estimerQuotient: {
+      generate(params = {}) {
+        const [dLo, dHi] = params.divisor || [3, 9];
+        const [qLo, qHi] = params.digits || [2, 3];
+        const fmt = (n) => n.toLocaleString('fr-FR');
+        for (let t = 0; t < 200; t++) {
+          const b = rand(dLo, dHi);
+          const digits = rand(qLo, qHi);
+          const lead = rand(2, 9);
+          const est = lead * 10 ** (digits - 1); // the estimate of the quotient
+          // a dividend near est × b, not a multiple of b (the pupil estimates, does not compute)
+          const a = Math.round(est * b * (0.88 + Math.random() * 0.24)) + rand(1, b - 1);
+          if (a % b === 0) continue;
+          const q = a / b;
+          const choices = [-2, -1, 0, 1].map((k) => est * 10 ** k).filter((v) => v >= 1);
+          if (choices.length < 3) continue;
+          // the estimate is the nearest choice by far: within 25 % of the true quotient
+          if (Math.abs(q - est) / est > 0.25) continue;
+          const labels = choices.map(fmt);
+          return {
+            type: 'mcq',
+            title: 'Sans poser la division, choisis le résultat le plus proche.',
+            operation: `${fmt(a)} ÷ ${b}`,
+            mcqChoices: labels,
+            mcqAnswer: choices.indexOf(est),
+            mcqCompact: true,
+          };
+        }
+        throw new Error('estimerQuotient: no division found');
       },
     },
 
@@ -337,7 +407,10 @@
       },
     },
 
-    // Familles de faits — coche les 4 équations qui appartiennent à la famille
+    // Familles de faits — avec 3 nombres (4, 8, 12), coche les 4 calculs justes.
+    // The 2 traps use the same three numbers, wrongly arranged (4 + 12 = 8, 4 − 12 = 8): the pupil
+    // checks each calculation, not just « are these my numbers ». The two small numbers always differ
+    // (6, 6, 12 gave the same calculation twice and only 2 distinct correct ones).
     // params: mode ('add'|'mult'|'alterne'), min (1), max (20), maxFactor (9)
     famillesFaits: {
       generate(params = {}) {
@@ -347,39 +420,52 @@
         const maxFactor = params.maxFactor ?? 9;
         const isMult = mode === 'mult' || (mode === 'alterne' && Math.random() < 0.5);
 
-        const eq = (left, op, right, res) => `<span class="font-mono">${left} ${op} ${right} = ${res}</span>`;
-
-        let correct, traps, title;
+        const eq = (x, op, y, r) => `${x} ${op} ${y} = ${r}`;
+        let a, b, c, correct, traps;
 
         if (isMult) {
-          const a = rand(2, maxFactor);
-          const b = rand(2, maxFactor);
-          const c = a * b;
-          title = `Coche les 4 égalités qui appartiennent à la même famille (${a}, ${b}, ${c}).`;
+          do {
+            a = rand(2, maxFactor);
+            b = rand(2, maxFactor);
+          } while (a === b);
+          c = a * b;
           correct = [eq(a, '×', b, c), eq(b, '×', a, c), eq(c, '÷', a, b), eq(c, '÷', b, a)];
-          // Traps: wrong result in one mult and one div
-          const d1 = rand(1, 2) * (Math.random() < 0.5 ? 1 : -1);
-          const d2 = rand(1, 2) * (Math.random() < 0.5 ? 1 : -1);
-          traps = [eq(a, '×', b, c + d1), eq(c, '÷', b, a + d2)];
+          traps = [
+            eq(a, '×', c, b),
+            eq(b, '×', c, a),
+            eq(a, '÷', c, b),
+            eq(b, '÷', c, a),
+            eq(Math.min(a, b), '÷', Math.max(a, b), c),
+          ];
         } else {
-          const a = rand(min, max - min);
-          const b = rand(min, max - a);
-          const c = a + b;
-          title = `Coche les 4 égalités qui appartiennent à la même famille (${a}, ${b}, ${c}).`;
+          do {
+            a = rand(min, max - min);
+            b = rand(min, max - a);
+          } while (a === b);
+          c = a + b;
           correct = [eq(a, '+', b, c), eq(b, '+', a, c), eq(c, '−', a, b), eq(c, '−', b, a)];
-          // Traps: wrong result in one addition and one subtraction
-          const d1 = rand(1, 2) * (Math.random() < 0.5 ? 1 : -1);
-          const d2 = rand(1, 2) * (Math.random() < 0.5 ? 1 : -1);
-          traps = [eq(a, '+', b, c + d1), eq(c, '−', a, b + d2)];
+          traps = [
+            eq(a, '+', c, b),
+            eq(b, '+', c, a),
+            eq(a, '−', c, b),
+            eq(b, '−', c, a),
+            eq(Math.min(a, b), '−', Math.max(a, b), c),
+          ];
         }
 
-        // Shuffle all 6 together, track correct indices
-        const all = [...correct, ...traps];
-        const shuffled = all.map((v, i) => ({ v, i })).sort(() => Math.random() - 0.5);
-        const statements = shuffled.map((x) => x.v);
-        const checkedAnswers = shuffled.map((x, pos) => (x.i < 4 ? pos : -1)).filter((p) => p !== -1);
-
-        return { type: 'checkbox', title, statements, checkedAnswers };
+        const picked = shuffle([
+          ...correct.map((v) => ({ v, ok: true })),
+          ...shuffle(traps)
+            .slice(0, 2)
+            .map((v) => ({ v, ok: false })),
+        ]);
+        const [p, q] = shuffle([a, b]);
+        return {
+          type: 'checkbox',
+          title: `Avec ${p}, ${q} et ${c}, coche les 4 calculs justes.`,
+          statements: picked.map((x) => x.v),
+          checkedAnswers: picked.flatMap((x, i) => (x.ok ? [i] : [])),
+        };
       },
     },
 
@@ -1957,6 +2043,120 @@
           },
         };
       },
+    },
+  };
+
+  // ── CM2 depth (2026-11-24) ────────────────────────────────────────────
+  // estimerProduit (CM2): « sans poser la multiplication », the result closest to a × b among the same leading
+  // digits at four sizes; the estimate rounds each factor to one significant digit (387 × 42 ≈ 400 × 40).
+  // params: a ([100, 999]), b ([11, 99])
+  generators.estimerProduit = {
+    generate(params = {}) {
+      const [aLo, aHi] = params.a || [100, 999];
+      const [bLo, bHi] = params.b || [11, 99];
+      const round1 = (n) => {
+        const p = 10 ** Math.floor(Math.log10(n));
+        return Math.round(n / p) * p;
+      };
+      const fmt = (n) => n.toLocaleString('fr-FR');
+      for (let t = 0; t < 300; t++) {
+        const a = rand(aLo, aHi);
+        const b = rand(bLo, bHi);
+        if (a % 10 === 0 || b % 10 === 0) continue;
+        const est = round1(a) * round1(b);
+        const exact = a * b;
+        // the estimate is good: within 30 % of the product, so the right size is the nearest by far
+        if (Math.abs(exact - est) / exact > 0.3) continue;
+        const sizes = [-1, 0, 1, 2].map((k) => est * 10 ** k).filter((v) => Number.isInteger(v));
+        const shift = rand(0, 1);
+        const choices = sizes.slice(shift, shift + 3);
+        if (!choices.includes(est) || choices.length < 3) continue;
+        return {
+          type: 'mcq',
+          title: 'Sans poser la multiplication, choisis le résultat le plus proche.',
+          operation: `${fmt(a)} × ${fmt(b)}`,
+          mcqChoices: choices.map(fmt),
+          mcqAnswer: choices.indexOf(est),
+          mcqCompact: true,
+        };
+      }
+      throw new Error('estimerProduit: no product found');
+    },
+  };
+
+  // proportionnelOuPas (CM2, classify): small tables of a situation (2 rows × 3 values) into « Proportionnel »
+  // / « Pas proportionnel ». The non-proportional ones look regular: a fixed part added (taxi, entry fee,
+  // age and height), or a lot price with a discount. params: count (5)
+  const PROP_CONTEXTS = [
+    { x: 'Cahiers', y: 'Prix (€)', k: [2, 5] },
+    { x: 'Litres d’essence', y: 'Prix (€)', k: [2, 2] },
+    { x: 'Œufs', y: 'Farine (g)', k: [50, 60] },
+    { x: 'Minutes de marche', y: 'Distance (m)', k: [60, 90] },
+    { x: 'Paquets', y: 'Bonbons', k: [6, 12] },
+    { x: 'Tours de piste', y: 'Distance (m)', k: [200, 400] },
+  ];
+  const NOT_PROP = [
+    // a fixed part: y = k × x + c
+    { x: 'Kilomètres en taxi', y: 'Prix (€)', k: [2, 3], c: [4, 6] },
+    { x: 'Heures de location', y: 'Prix (€)', k: [5, 8], c: [3, 10] },
+    { x: 'Âge (ans)', y: 'Taille (cm)', k: [5, 7], c: [70, 80] },
+    { x: 'Entrées au cinéma', y: 'Prix avec la carte (€)', k: [4, 6], c: [5, 5] },
+  ];
+  const propCard = (ctx, xs, ys) =>
+    `<table data-prop class="not-prose text-sm" style="border-collapse:collapse;margin:0"><tr><th style="text-align:left;padding:.05rem .4rem;font-weight:600">${ctx.x}</th>${xs
+      .map((v) => `<td style="padding:.05rem .4rem;border:1px solid var(--cs);text-align:center">${v}</td>`)
+      .join('')}</tr><tr><th style="text-align:left;padding:.05rem .4rem;font-weight:600">${ctx.y}</th>${ys
+      .map((v) => `<td style="padding:.05rem .4rem;border:1px solid var(--cs);text-align:center">${v}</td>`)
+      .join('')}</tr></table>`;
+  generators.proportionnelOuPas = {
+    generate(params = {}) {
+      const count = params.count ?? 5;
+      for (let tries = 0; tries < 200; tries++) {
+        const nYes = rand(2, count - 2);
+        const items = [];
+        const xsOf = () => {
+          const a = rand(1, 4);
+          const m = randItem([2, 3]);
+          return [a, a * m, a * m + rand(1, 3) * a].sort((p, q) => p - q);
+        };
+        for (const ctx of shuffle(PROP_CONTEXTS).slice(0, nYes)) {
+          const k = rand(ctx.k[0], ctx.k[1]);
+          const xs = xsOf();
+          items.push({
+            html: propCard(
+              ctx,
+              xs,
+              xs.map((x) => x * k)
+            ),
+            cat: 'oui',
+          });
+        }
+        for (const ctx of shuffle(NOT_PROP).slice(0, count - nYes)) {
+          const k = rand(ctx.k[0], ctx.k[1]);
+          const c = rand(ctx.c[0], ctx.c[1]);
+          const xs = xsOf();
+          items.push({
+            html: propCard(
+              ctx,
+              xs,
+              xs.map((x) => x * k + c)
+            ),
+            cat: 'non',
+          });
+        }
+        if (items.length !== count) continue;
+        return {
+          type: 'classify',
+          title: 'Proportionnel ou pas\u00a0?',
+          body: '<p>Proportionnel\u00a0: de la 1re ligne à la 2e, on multiplie toujours par le même nombre.</p>',
+          categories: [
+            { id: 'oui', label: '✅ Proportionnel' },
+            { id: 'non', label: '❌ Pas proportionnel' },
+          ],
+          items: shuffle(items),
+        };
+      }
+      throw new Error('proportionnelOuPas: no tables');
     },
   };
 

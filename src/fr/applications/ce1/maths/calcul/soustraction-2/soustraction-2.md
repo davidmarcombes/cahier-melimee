@@ -2,7 +2,7 @@
 type: number-check
 title: "Soustraction avec 2"
 generator: "soustractionFacile"
-repeat: 10
+repeat: 6
 params:
   minA: 2
   maxA: 12

@@ -2,7 +2,7 @@
 type: number-check
 title: Le plus court chemin
 generator: planVille
-repeat: 3
+repeat: 2
 params:
   ask: chemin
 ---

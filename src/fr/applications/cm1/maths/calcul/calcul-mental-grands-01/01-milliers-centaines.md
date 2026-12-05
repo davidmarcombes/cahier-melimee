@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: calcMentalGrands
-repeat: 8
+repeat: 6
 params:
   ops: 1
   pvChoices:

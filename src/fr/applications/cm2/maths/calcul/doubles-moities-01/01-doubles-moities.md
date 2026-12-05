@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: doublesMoities
-repeat: 10
+repeat: 6
 params:
   min: 100
   max: 4999

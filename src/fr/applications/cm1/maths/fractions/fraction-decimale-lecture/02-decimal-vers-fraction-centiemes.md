@@ -5,7 +5,7 @@ generator: fractionDecimale
 params:
   mode: dec-to-frac
   level: centiemes
-repeat: 10
+repeat: 2
 ---
 
 Trouve le numérateur manquant.

@@ -7,36 +7,50 @@
     typeof module !== 'undefined' && module.exports ? require('./_core.js') : root.GenCore;
 
   const generators = {
-    // lireMesure: read a measuring jug (contenance) or a scale dial (masse) — drawn by svg.js
-    // (thermometerExerciseSvg, kind jug | dial). The value sits on a graduation; `between` keeps it off
-    // the numbered ones so the pupil counts the small steps from the number below.
-    // params: kind ('jug' | 'dial'), scales [{ min (0), max, step, label, unit }], between (true), body
+    // lireMesure: read a measuring jug (contenance), a scale dial (masse) or a thermometer — drawn by svg.js
+    // (thermometerExerciseSvg, kind jug | dial | thermo). The value sits on a graduation; `between` keeps it
+    // off the numbered ones so the pupil counts the small steps from the number below.
+    // params: kind ('jug' | 'dial' | 'thermo'), scales [{ min (0), max, step, label, unit }], between (true),
+    // body; thermo only: below (true: a temperature under 0 °C). A thermometer numbers itself (every 2 °C on
+    // a range of 10 or less, every 5 °C otherwise, where a graduation falls), so its `label` is not used.
     lireMesure: {
       generate(params = {}) {
-        const kind = params.kind === 'dial' ? 'dial' : 'jug';
-        const DEFAULT =
-          kind === 'jug'
-            ? { max: 1000, step: 50, label: 100, unit: 'mL' }
-            : { max: 1000, step: 20, label: 100, unit: 'g' };
-        const sc = { min: 0, ...randItem(params.scales ?? [DEFAULT]) };
+        const kind = ['dial', 'thermo'].includes(params.kind) ? params.kind : 'jug';
+        const DEFAULT = {
+          jug: { max: 1000, step: 50, label: 100, unit: 'mL' },
+          dial: { max: 1000, step: 20, label: 100, unit: 'g' },
+          thermo: { max: 30, step: 1, unit: '°C' },
+        }[kind];
+        const sc = { min: 0, ...(kind === 'thermo' && { unit: '°C' }), ...randItem(params.scales ?? [DEFAULT]) };
+        if (kind === 'thermo') sc.label = sc.max - sc.min <= 10 ? 2 : 5;
         const k = (v) => Math.round(v * 1e6) / 1e6;
         const n = Math.round((sc.max - sc.min) / sc.step);
-        const onLabel = (v) => Math.abs((v - sc.min) / sc.label - Math.round((v - sc.min) / sc.label)) < 1e-6;
-        const all = Array.from({ length: n - 1 }, (_, i) => k(sc.min + (i + 1) * sc.step));
+        // the thermometer numbers multiples of its label step, the jug and dial count from their min
+        const onLabel = (v) => {
+          const x = (kind === 'thermo' ? v : v - sc.min) / sc.label;
+          return Math.abs(x - Math.round(x)) < 1e-6;
+        };
+        let all = Array.from({ length: n - 1 }, (_, i) => k(sc.min + (i + 1) * sc.step));
+        if (kind === 'thermo' && params.below) all = all.filter((v) => v < 0);
         const off = all.filter((v) => !onLabel(v));
         const value = randItem((params.between ?? true) && off.length ? off : all);
+        const step = `${String(sc.step).replace('.', ',')}\u00a0${sc.unit}`;
+        const body =
+          kind !== 'thermo'
+            ? `<p>Regarde le nombre écrit juste avant, puis compte les petits traits : chacun vaut <strong>${step}</strong>.</p>`
+            : value < 0
+              ? `<p>Le liquide est sous le 0 : compte les traits <strong>en descendant depuis 0</strong>. Chacun vaut <strong>${step}</strong>. Écris le signe moins devant : -4 se lit « moins 4 ».</p>`
+              : `<p>Regarde le nombre écrit juste en dessous, puis compte les petits traits : chacun vaut <strong>${step}</strong>.</p>`;
         return {
           type: 'thermometer',
           ...(params.title && { title: params.title }), // the series file names the instrument
-          body:
-            params.body ??
-            `<p>Regarde le nombre écrit juste avant, puis compte les petits traits : chacun vaut <strong>${String(sc.step).replace('.', ',')} ${sc.unit}</strong>.</p>`,
+          body: params.body ?? body,
           thermometer: {
-            kind,
+            ...(kind !== 'thermo' && { kind }),
             min: sc.min,
             max: sc.max,
             step: sc.step,
-            label: sc.label,
+            ...(kind !== 'thermo' && { label: sc.label }),
             unit: sc.unit,
             markers: [{ value }],
           },
@@ -125,6 +139,120 @@
           hour,
           minute,
           answers: [`${hStr}:${mStr}`, `${hStr2}:${mStr}`],
+        };
+      },
+    },
+
+    // heureEnMots (CP–CE2, story-steps build): an analog clock (numbers on the dial) → the time said in
+    // words, built from pills: « Il est », « trois heures », « moins », « le quart ». Look-alikes: the hour
+    // before or after (3:45 is « quatre heures moins le quart »), « et quart » / « le quart », « et demie » /
+    // « et demi » (« midi et demi »). Midi or minuit: a ☀️ or a 🌙 beside the clock. params: step (60: o'clock
+    // only, 30: and half past, 15: the quarters, 5), minutes (a list instead of step)
+    heureEnMots: {
+      generate(params = {}) {
+        const step = params.step ?? 15;
+        const minutes = [].concat(params.minutes ?? Array.from({ length: 60 / step }, (_, i) => i * step));
+        const h = rand(1, 12);
+        const m = randItem(minutes);
+        const day = Math.random() < 0.5;
+        const WORDS = [
+          '',
+          'une heure',
+          'deux heures',
+          'trois heures',
+          'quatre heures',
+          'cinq heures',
+          'six heures',
+          'sept heures',
+          'huit heures',
+          'neuf heures',
+          'dix heures',
+          'onze heures',
+        ];
+        const hourName = (k) => (k === 12 ? (day ? 'midi' : 'minuit') : WORDS[k]);
+        const MIN = { 5: 'cinq', 10: 'dix', 20: 'vingt', 25: 'vingt-cinq' };
+        const next = (h % 12) + 1;
+        let said;
+        let look;
+        const prev = ((h + 10) % 12) + 1;
+        // o'clock only (CP): the hours either side; otherwise the next hour and « et demie »
+        if (m === 0)
+          [said, look] = [
+            [hourName(h)],
+            minutes.length === 1 ? [hourName(next), hourName(prev)] : [hourName(next), 'et demie'],
+          ];
+        else if (m === 15)
+          [said, look] = [
+            [hourName(h), 'et quart'],
+            [hourName(next), 'moins'],
+          ];
+        else if (m === 30) {
+          const half = h === 12 ? 'et demi' : 'et demie';
+          [said, look] = [
+            [hourName(h), half],
+            [hourName(next), half === 'et demi' ? 'et demie' : 'et demi'],
+          ];
+        } else if (m === 45)
+          [said, look] = [
+            [hourName(next), 'moins', 'le quart'],
+            [hourName(h), 'et quart'],
+          ];
+        else if (m < 30)
+          [said, look] = [
+            [hourName(h), MIN[m]],
+            [hourName(next), 'moins'],
+          ];
+        else
+          [said, look] = [
+            [hourName(next), 'moins', MIN[60 - m]],
+            [hourName(h), 'et quart'],
+          ];
+        const pills = shuffle(['Il est', ...said, ...look.filter((x) => !said.includes(x))]);
+        // the clock: numbers 1–12, the minute ticks, the hour hand short and thick, the minute hand long
+        const C = 90;
+        const at = (deg, r) => {
+          const a = ((deg - 90) * Math.PI) / 180;
+          return [Math.round((C + Math.cos(a) * r) * 10) / 10, Math.round((C + Math.sin(a) * r) * 10) / 10];
+        };
+        let svg = `<svg viewBox="0 0 180 180" width="180" height="180" class="max-w-[42vw] h-auto" role="img" aria-label="Une horloge"><circle cx="${C}" cy="${C}" r="86" fill="var(--sf, #fff)" stroke="var(--ct, #334155)" stroke-width="3"/>`;
+        for (let k = 0; k < 60; k++) {
+          const [x1, y1] = at(k * 6, k % 5 ? 80 : 76);
+          const [x2, y2] = at(k * 6, 84);
+          svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--cs, #64748b)" stroke-width="${k % 5 ? 1 : 2}"/>`;
+        }
+        for (let k = 1; k <= 12; k++) {
+          const [x, y] = at(k * 30, 64);
+          svg += `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" font-weight="700" font-family="system-ui,sans-serif" fill="var(--ct, #334155)">${k}</text>`;
+        }
+        const [hx, hy] = at(((h % 12) + m / 60) * 30, 42);
+        const [mx, my] = at(m * 6, 70);
+        svg += `<line data-hand="h" x1="${C}" y1="${C}" x2="${hx}" y2="${hy}" stroke="var(--ct, #334155)" stroke-width="7" stroke-linecap="round"/>`;
+        svg += `<line data-hand="m" x1="${C}" y1="${C}" x2="${mx}" y2="${my}" stroke="var(--p, #2563eb)" stroke-width="4" stroke-linecap="round"/>`;
+        svg += `<circle cx="${C}" cy="${C}" r="5" fill="var(--ct, #334155)"/></svg>`;
+        const noon = h === 12 || next === 12 || (minutes.length === 1 && prev === 12);
+        const sky = noon
+          ? `<span class="text-4xl" role="img" aria-label="${day ? 'Le jour' : 'La nuit'}">${day ? '☀️' : '🌙'}</span>`
+          : '';
+        return {
+          type: 'story-steps',
+          title: 'Dis l’heure en mots',
+          ss: {
+            stages: [
+              {
+                html: `<div class="not-prose flex justify-center items-center gap-3">${svg}${sky}</div>`,
+                ask: {
+                  kind: 'build',
+                  text: 'Quelle heure est-il ? Touche les étiquettes dans l’ordre.',
+                  pills,
+                  answers: [['Il est', ...said].join(' ')],
+                  end: '.',
+                  placeholder: 'Il est…',
+                  hint: 'La petite aiguille montre l’heure, la grande les minutes. Après la demie, on dit « moins » avec l’heure suivante.',
+                  done: '{}',
+                },
+              },
+            ],
+          },
         };
       },
     },
@@ -242,6 +370,87 @@
           title: `Lequel est le plus grand, ${A} ou ${B}\u00a0?`,
           mcqChoices: [A, B, 'aucun\u00a0: les deux sont égaux'],
           mcqAnswer: answerIdx,
+        };
+      },
+    },
+
+    // mesurerObjets (CE1 « mesurer des longueurs à l'aide d'objets »): an object drawn above a row of units
+    //   (cubes or paper clips), each unit drawn data-u with its x and width, the object data-obj with its own.
+    //   mode 'compter' (number-check): the units are laid end to end from the object's start — how many?
+    //   mode 'bien' (mcq): three rows measure the same object — one well, one starting after the end, one with
+    //   gaps between the units: which row measures it well? params: mode ('compter' | 'bien', random), n ([3, 9]),
+    //   units (['cubes', 'trombones'])
+    mesurerObjets: {
+      generate(params = {}) {
+        const mode = params.mode || randItem(['compter', 'bien']);
+        const [nMin, nMax] = params.n || [3, 9];
+        const n = rand(nMin, nMax);
+        const unit = randItem(params.units || ['cubes', 'trombones']);
+        const OBJECTS = [
+          ['le crayon', 'crayon'],
+          ['le ruban', 'ruban'],
+          ['la baguette', 'baguette'],
+          ['le serpent', 'serpent'],
+        ];
+        const [name, kind] = randItem(OBJECTS);
+        const U = 20;
+        const X0 = 6;
+        const len = n * U;
+        const W = X0 + len + U + 10;
+        // the object, from x to x + w, between y 4 and 22
+        const object = (x, w) => {
+          const g = (inner) => `<g data-obj data-x="${x}" data-w="${w}">${inner}</g>`;
+          if (kind === 'crayon')
+            return g(
+              `<rect x="${x}" y="6" width="8" height="14" rx="2" fill="#f9a8d4" stroke="var(--ct)" stroke-width="1"/>` +
+                `<rect x="${x + 8}" y="6" width="${w - 22}" height="14" fill="#facc15" stroke="var(--ct)" stroke-width="1"/>` +
+                `<polygon points="${x + w - 14},6 ${x + w},13 ${x + w - 14},20" fill="#fde68a" stroke="var(--ct)" stroke-width="1" stroke-linejoin="round"/>`
+            );
+          if (kind === 'ruban')
+            return g(
+              `<rect x="${x}" y="8" width="${w}" height="10" fill="#c084fc" stroke="var(--ct)" stroke-width="1"/>`
+            );
+          if (kind === 'baguette')
+            return g(
+              `<rect x="${x}" y="9" width="${w}" height="8" rx="4" fill="#b45309" stroke="var(--ct)" stroke-width="1"/>`
+            );
+          return g(
+            `<rect x="${x}" y="7" width="${w - 6}" height="12" rx="6" fill="#4ade80" stroke="var(--ct)" stroke-width="1"/>` +
+              `<circle cx="${x + w - 8}" cy="11" r="1.6" fill="var(--ct)"/>`
+          );
+        };
+        const one = (x) =>
+          unit === 'cubes'
+            ? `<rect data-u data-x="${x}" data-w="${U}" x="${x}" y="28" width="${U}" height="${U}" fill="${Math.round(x / U) % 2 ? '#60a5fa' : '#f87171'}" stroke="var(--ct)" stroke-width="1"/>`
+            : `<g data-u data-x="${x}" data-w="${U}"><path d="M${x + 3} 31 h${U - 9} a5 5 0 0 1 0 10 h-${U - 11} a3 3 0 0 1 0 -6 h${U - 14}" fill="none" stroke="${Math.round(x / U) % 2 ? '#2563eb' : '#64748b'}" stroke-width="2" stroke-linecap="round"/></g>`;
+        const row = (xs) => xs.map(one).join('');
+        const svg = (inner, h, label) =>
+          `<svg viewBox="0 0 ${W} ${h}" width="${Math.round(W * 2.4)}" height="${Math.round(h * 2.4)}" style="max-width:100%;height:auto" role="img" aria-label="${label}">${inner}</svg>`;
+        const word = unit === 'cubes' ? 'cubes' : 'trombones';
+        const starts = (k, gap = 0, from = X0) => Array.from({ length: k }, (_, i) => from + i * (U + gap));
+        if (mode === 'compter') {
+          return {
+            type: 'number-check',
+            bodyFirst: true,
+            body: `<div style="display:flex;justify-content:center">${svg(object(X0, len) + row(starts(n)), U + 32, `${name} et des ${word} posés bout à bout`)}</div>`,
+            operation: `${name[0].toUpperCase()}${name.slice(1).replace(/ /g, '__')}__mesure__?__${word}.`,
+            answers: [String(n)],
+          };
+        }
+        // bien: the right row, a row that starts half a unit late, a row with gaps (fewer units, reaching the end)
+        const late = starts(n, 0, X0 + U / 2);
+        const k = Math.max(2, n - Math.ceil(n / 3));
+        const gap = Math.floor((len - k * U) / (k - 1));
+        const rows = shuffle([
+          { xs: starts(n), ok: true },
+          { xs: late, ok: false },
+          { xs: starts(k, gap), ok: false },
+        ]);
+        return {
+          type: 'mcq',
+          title: `Quelle rangée de ${word} mesure bien ${name} ?`,
+          mcqChoices: rows.map(({ xs }) => svg(object(X0, len) + row(xs), U + 32, `${name} et une rangée de ${word}`)),
+          mcqAnswer: rows.findIndex((r) => r.ok),
         };
       },
     },
@@ -804,7 +1013,8 @@
     // rendreMonnaie: « Léa a acheté une trousse pour 8 € 20 c. Elle paye avec un billet de 10 €. »
     // → Monnaie rendue : ? € ? c (note drawn with moneySvg). Prices never end in 0 c, so the
     // change always needs the two jumps: to the next euro, then to the note.
-    // params: notes ([500, 1000, 2000, 5000] cents), step (5 — price granularity in cents),
+    // params: notes ([500, 1000, 2000, 5000] cents), step (5 — price granularity in cents), euros (false — CP:
+    //         whole-euro prices, « ? € »),
     //         smallestNote (0.7 — share paid with the smallest note that covers the price)
     rendreMonnaie: {
       generate(params = {}) {
@@ -839,7 +1049,8 @@
           ['un sac à dos', 1800, 4800],
         ];
         const notes = [...(params.notes ?? [500, 1000, 2000, 5000])].sort((a, b) => a - b);
-        const step = params.step ?? 5;
+        const euros = !!params.euros; // CP: whole euros, no cents
+        const step = euros ? 100 : (params.step ?? 5);
         const top = notes[notes.length - 1];
 
         const usable = ITEMS.filter(([, lo]) => lo < top);
@@ -847,14 +1058,22 @@
         let price;
         for (let tries = 0; tries < 50; tries++) {
           price = rand(Math.ceil(lo / step), Math.floor(Math.min(hi, top - 1) / step)) * step;
-          if (price % 100) break;
+          if (euros || price % 100) break;
         }
 
         const covering = notes.filter((n) => n > price);
         const note = Math.random() < (params.smallestNote ?? 0.7) ? covering[0] : randItem(covering);
         const change = note - price;
         const [name, pronoun] = randItem(NAMES);
-        const eurC = (c) => `${Math.floor(c / 100)}&nbsp;€&nbsp;${c % 100}&nbsp;c`;
+        const eurC = (c) => (euros ? `${c / 100}&nbsp;€` : `${Math.floor(c / 100)}&nbsp;€&nbsp;${c % 100}&nbsp;c`);
+        if (euros)
+          return {
+            type: 'number-check',
+            title: `${name} a acheté ${item} pour <strong>${eurC(price)}</strong>. ${pronoun} paye avec un billet de <strong>${note / 100}&nbsp;€</strong>. Combien lui rend-on&nbsp;?`,
+            svg: { gen: 'moneySvg', par: { items: [note] } },
+            operation: '? €',
+            answers: [String(change / 100)],
+          };
 
         return {
           type: 'number-check',
@@ -897,7 +1116,8 @@
 
     // balanceGS: tile-select (GS) — two objects on a balance that leans to the heavier one: tap the heavier
     //   (or the lighter). Objects come from weight tiers that never contradict real life.
-    //   params: ask ('lourd' | 'léger'), trap (false — the lighter object is drawn bigger)
+    //   params: ask ('lourd' | 'léger'), trap (false — the lighter object is drawn bigger), text (false — CP: the
+    //   instruction written as the title instead of an emoji)
     balanceGS: {
       generate(params = {}) {
         const TIERS = [
@@ -930,15 +1150,136 @@
           pan(250, yr, right) +
           `</svg>`;
         const leger = params.ask === 'léger';
+        const say = leger ? 'Touche le plus léger.' : 'Touche le plus lourd.';
         return {
           type: 'tile-select',
-          title: '⚖️',
-          say: leger ? 'Touche le plus léger.' : 'Touche le plus lourd.',
+          // text (CP, no voice): the instruction is the title
+          title: params.text ? (leger ? 'Quel objet est le plus léger ?' : 'Quel objet est le plus lourd ?') : '⚖️',
+          say,
           body: `<div style="display:flex;justify-content:center">${svg}</div>`,
           tiles: [left, right],
           tileAnswers: [(heavyLeft ? 0 : 1) ^ (leger ? 1 : 0)],
         };
       },
+    },
+  };
+
+  // ── reporterCotes (CE2): perimeters compared « sans règle, au compas », then measured with a ruler ──
+  // Figures on whole units (sides 1 unit = 1 cm): rectangles, L shapes (a corner cut off: same perimeter as
+  // the rectangle), notched shapes (a notch adds to the perimeter), the 3-4-5 right triangle. Their vertices
+  // only; the player draws them and the line the pupil carries the sides onto (type report-cotes).
+  function rcShapes(maxW, maxH) {
+    const out = [];
+    const add = (name, pts) => {
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      if (Math.max(...xs) > maxW || Math.max(...ys) > maxH) return;
+      let per = 0;
+      let area2 = 0;
+      pts.forEach((p, i) => {
+        const q = pts[(i + 1) % pts.length];
+        per += Math.hypot(q[0] - p[0], q[1] - p[1]);
+        area2 += p[0] * q[1] - q[0] * p[1];
+      });
+      out.push({ name, pts, per: Math.round(per), area: Math.abs(area2) / 2 });
+    };
+    for (let w = 1; w <= maxW; w++)
+      for (let h = 1; h <= maxH; h++) {
+        if (w * h > 1)
+          add('rectangle', [
+            [0, 0],
+            [w, 0],
+            [w, h],
+            [0, h],
+          ]);
+        for (let a = 1; a < w; a++)
+          for (let b = 1; b < h; b++)
+            add('L', [
+              [0, 0],
+              [w - a, 0],
+              [w - a, b],
+              [w, b],
+              [w, h],
+              [0, h],
+            ]);
+        for (let a = 1; a + 2 <= w; a++)
+          for (let c = 1; c < h; c++)
+            add('encoche', [
+              [0, 0],
+              [a, 0],
+              [a, c],
+              [a + 1, c],
+              [a + 1, 0],
+              [w, 0],
+              [w, h],
+              [0, h],
+            ]);
+      }
+    add('triangle', [
+      [0, 0],
+      [4, 0],
+      [0, 3],
+    ]);
+    add('triangle', [
+      [0, 3],
+      [4, 3],
+      [4, 0],
+    ]);
+    add('triangle', [
+      [0, 0],
+      [3, 0],
+      [0, 4],
+    ]);
+    return out;
+  }
+
+  generators.reporterCotes = {
+    // reporterCotes (CE2, type report-cotes): tap each side of a figure to carry it, like with a compass,
+    // onto a straight line under the drawing. mode comparer: two figures A and B — whose line is longer
+    // (or the same)? The pair is often a trap: the figure that looks bigger (more area) does not have the
+    // longer perimeter, or both are the same (a corner cut off). mode mesurer: one figure, then a ruler in
+    // cm under its line — the perimeter. params: mode (comparer | mesurer, or a list), same (0..1: how
+    // often the perimeters are equal, default 0.3)
+    generate(params = {}) {
+      const mode = randItem([].concat(params.mode ?? 'comparer'));
+      if (mode === 'mesurer') {
+        const pool = rcShapes(6, 4).filter((f) => f.per <= 20 && f.per >= 8);
+        const f = randItem(pool);
+        return {
+          type: 'report-cotes',
+          title: 'Mesure le périmètre',
+          rc: { mode, k: 14, figs: [{ name: '', pts: f.pts }], answer: f.per },
+        };
+      }
+      const pool = rcShapes(7, 5).filter((f) => f.per <= 24);
+      const same = Math.random() < (params.same ?? 0.3);
+      for (let tries = 0; tries < 2000; tries++) {
+        const a = randItem(pool);
+        const b = randItem(pool);
+        if (JSON.stringify(a.pts) === JSON.stringify(b.pts)) continue;
+        if (same ? a.per !== b.per : Math.abs(a.per - b.per) < 2) continue;
+        // a trap most of the time: the bigger perimeter does not go with the bigger area
+        if (!same && Math.random() < 0.7) {
+          const [hi, lo] = a.per > b.per ? [a, b] : [b, a];
+          if (hi.area > lo.area) continue;
+        }
+        if (same && a.area === b.area && a.name === b.name) continue;
+        const answer = a.per === b.per ? '=' : a.per > b.per ? 'A' : 'B';
+        return {
+          type: 'report-cotes',
+          title: 'Quel périmètre est le plus long\u00a0?',
+          rc: {
+            mode,
+            k: 12,
+            figs: [
+              { name: 'A', pts: a.pts },
+              { name: 'B', pts: b.pts },
+            ],
+            answer,
+          },
+        };
+      }
+      throw new Error('reporterCotes: no pair');
     },
   };
 

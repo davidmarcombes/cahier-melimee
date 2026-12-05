@@ -2,7 +2,7 @@
 type: number-check
 title: "Convertis en euros et centimes"
 generator: centimesEnEuros
-repeat: 10
+repeat: 6
 params:
   min: 100
   max: 999

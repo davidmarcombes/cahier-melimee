@@ -2,7 +2,7 @@
 type: number-check
 title: Les arêtes
 generator: compterSolide
-repeat: 3
+repeat: 1
 params:
   solids: [cube, pave, pyramide]
   ask: [aretes]

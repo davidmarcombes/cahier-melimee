@@ -6,5 +6,5 @@ params:
   task: complete
   shapes: [carre, rectangle]
   tilted: true
-repeat: 2
+repeat: 1
 ---

@@ -2,7 +2,7 @@
 type: compare
 title: "Place <, = ou > sans calculer."
 generator: compareExpressions
-repeat: 8
+repeat: 6
 params:
   level: add
   min: 5

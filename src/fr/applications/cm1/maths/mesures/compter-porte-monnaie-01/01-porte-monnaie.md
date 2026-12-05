@@ -2,7 +2,7 @@
 type: multi-question
 title: "Calcule le contenu du porte-monnaie"
 generator: porteMonnaie
-repeat: 8
+repeat: 6
 params:
   notes: [500, 1000, 2000, 5000]
   minNotes: 2

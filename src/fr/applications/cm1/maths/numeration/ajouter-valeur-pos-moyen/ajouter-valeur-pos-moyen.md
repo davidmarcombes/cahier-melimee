@@ -2,7 +2,7 @@
 type: number-check
 title: "Calcule le résultat."
 generator: ajouterPositionnel
-repeat: 12
+repeat: 6
 params:
   pvChoices:
     - dizaines de milliers

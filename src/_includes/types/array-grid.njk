@@ -1,0 +1,33 @@
+{# array-grid — objects in rows (« 3 rangées de 5 »). build: tap a cell, the rectangle from the top-left corner to it
+   fills with objects, then write the product; area: make a rectangle of `area` objects (any, 2 rows and 2 per row
+   at least); read: the rectangle is drawn, write how many. State and check: manipulations.js (agTap, agOk) #}
+<div x-show="cur.type === 'array-grid'" class="bg-surface-subtle rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-4 sm:p-6 mb-8">
+  <div x-show="cur.body" x-html="cur.body" class="prose prose-sm sm:prose-base dark:prose-invert text-center max-w-none mb-3 text-content-default"></div>
+  <template x-if="cur.type === 'array-grid' && cur.ag">
+    <div class="flex flex-col items-center gap-3 select-none">
+      <div class="js-ag grid gap-0.5 sm:gap-1 p-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+           :style="'grid-template-columns: repeat(' + cur.ag.C + ', minmax(0, 1fr)); width: min(100%, ' + (cur.ag.C * 2.6) + 'rem)'">
+        <template x-for="k in cur.ag.R * cur.ag.C" :key="'ag' + k">
+          <button type="button" @click="agTap(Math.floor((k - 1) / cur.ag.C), (k - 1) % cur.ag.C)" :disabled="solved || cur.ag.mode === 'read'"
+            class="js-ag-cell aspect-square rounded-md flex items-center justify-center text-lg sm:text-2xl leading-none disabled:cursor-default"
+            :class="Math.floor((k - 1) / cur.ag.C) < agR && (k - 1) % cur.ag.C < agC ? 'bg-primary-50 dark:bg-primary-900/30' : 'bg-slate-100 dark:bg-slate-700/60 hover:bg-primary-100 dark:hover:bg-primary-900/40'"
+            :aria-label="(Math.floor((k - 1) / cur.ag.C) + 1) + ' rangées de ' + ((k - 1) % cur.ag.C + 1)">
+            <span x-show="Math.floor((k - 1) / cur.ag.C) < agR && (k - 1) % cur.ag.C < agC" aria-hidden="true" x-text="cur.ag.emoji"></span>
+          </button>
+        </template>
+      </div>
+      <p x-show="cur.ag.mode !== 'read'" class="text-lg font-semibold text-content-default" x-text="agR ? agR + ' rangée' + (agR > 1 ? 's' : '') + ' de ' + agC : 'Touche une case.'"></p>
+      <label x-show="cur.ag.mode !== 'area'" class="flex items-center gap-2 text-2xl font-bold text-content-default">
+        <span x-text="(cur.ag.mode === 'read' ? cur.ag.rows + ' × ' + cur.ag.cols : (agR || '?') + ' × ' + (agC || '?')) + ' ='"></span>
+        <input type="text" inputmode="numeric" autocomplete="off" x-model="agInput" @input="agHint = ''" @keydown.enter="check()" :disabled="solved" class="w-20 h-12 text-2xl text-center rounded-xl border-2 border-slate-300 dark:border-slate-600 font-bold bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+      </label>
+      <p x-show="cur.ag.mode === 'area' && agR" class="text-2xl font-bold text-content-default" x-text="agR + ' × ' + agC + ' = ' + agR * agC"></p>
+      <button type="button" @click="check()" :disabled="solved || (cur.ag.mode !== 'read' && !agR) || (cur.ag.mode !== 'area' && !agInput.trim())"
+        class="w-full px-6 py-3 text-lg font-bold rounded-xl transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+        :class="solved ? 'bg-green-500 text-white' : 'bg-primary-500 text-white hover:bg-primary-600 shadow-md'">
+        <span x-show="!solved">Vérifier</span>
+        <span x-show="solved">Bravo !</span>
+      </button>
+    </div>
+  </template>
+</div>

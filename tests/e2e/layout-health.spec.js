@@ -99,12 +99,13 @@ async function runHealthChecks(page, url) {
   //    overflow horizontally (checked per exercise: content width varies from one to the next)
   const walk = await page.evaluate(async () => {
     const root = document.querySelector('[x-data^="seriesPlayer"]');
-    if (!root || !window.Alpine) return { out: [], overflow: [], empty: [], noVerify: [] };
+    if (!root || !window.Alpine) return { out: [], overflow: [], empty: [], noVerify: [], hidden: [] };
     const p = window.Alpine.$data(root);
     const out = [];
     const overflow = [];
     const empty = [];
     const noVerify = [];
+    const hidden = [];
     const frame = () => new Promise((r) => setTimeout(r, 50));
     for (let i = 0; i < p.exercises.length; i++) {
       p.currentIndex = i; // not goTo(): no URL-hash navigation while the test walks the exercises
@@ -129,6 +130,15 @@ async function runHealthChecks(page, url) {
           .trim()
       )
         empty.push(`#${i + 1} (${t})`);
+      // A statement written but not shown: a block that hides the whole card when an optional field
+      // is missing (number-check showed its card only with an operation or a picture — 43 statements
+      // and the « find the total » fraction problems were invisible until 2026-12). Compared without
+      // spaces: stacked fractions and line breaks change the whitespace of innerText
+      const squash = (x) => String(x || '').replace(/\s+/g, '');
+      const tmp = document.createElement('div');
+      tmp.innerHTML = String(p.cur.body || '');
+      const head = squash(tmp.textContent).slice(0, 24);
+      if (head && !squash(root.innerText).includes(head)) hidden.push(`#${i + 1} (${t})`);
       // Answer fields always come with a « Vérifier » button (Enter alone checks one field at a time)
       const shownEl = (el) => el.offsetHeight > 0;
       if (
@@ -144,7 +154,8 @@ async function runHealthChecks(page, url) {
         // but the text overlaps the page margin (e.g. a long operation at text-5xl)
         const box = root.getBoundingClientRect();
         const wide = [...root.querySelectorAll('*')].find((el) => {
-          if (!el.offsetHeight) return false;
+          // the calculator docks beside the column on purpose (position: fixed)
+          if (!el.offsetHeight || el.closest('.js-calc, .js-calc-open')) return false;
           const r = el.getBoundingClientRect();
           return r.right > box.right + 8 || r.left < box.left - 8;
         });
@@ -167,11 +178,12 @@ async function runHealthChecks(page, url) {
         );
     }
 
-    return { out, overflow, empty, noVerify };
+    return { out, overflow, empty, noVerify, hidden };
   });
   if (walk.out.length) issues.push(`exercises with no visible type block: ${walk.out.join(', ')}`);
   if (walk.overflow.length) issues.push(`horizontal overflow on exercise ${walk.overflow.join(', ')}`);
   if (walk.empty.length) issues.push(`word problem with no statement: ${walk.empty.join(', ')}`);
+  if (walk.hidden.length) issues.push(`statement written but not shown: ${walk.hidden.join(', ')}`);
   if (walk.noVerify.length) issues.push(`answer fields with no « Vérifier » button: ${walk.noVerify.join(', ')}`);
 
   // Errors collected during load and the walk

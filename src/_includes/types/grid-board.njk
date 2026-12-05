@@ -5,8 +5,10 @@
   <div class="prose dark:prose-invert text-center text-sm max-w-none mb-3 text-content-subtle" x-show="cur.body" x-html="cur.body"></div>
   <template x-if="cur.board">
     <div>
+      {# Robot modes on big boards (5 columns or more): the program, the grid and the instruction panel side by side on short landscape screens (.js-gb-robot) #}
+      <div :class="['follow', 'debug', 'write'].includes(cur.board.mode) && cur.board.cols >= 5 && 'js-gb-robot'">
       {# Program (follow / debug): chips; debug chips are the answer buttons #}
-      <div x-show="cur.board.mode !== 'write'" class="flex flex-wrap justify-center gap-2 mb-4" role="group" aria-label="Programme du robot">
+      <div x-show="cur.board.mode !== 'write'" class="js-gb-prog flex flex-wrap justify-center gap-2 mb-4" role="group" aria-label="Programme du robot">
         <template x-for="(t, i) in cur.board.program || []" :key="i">
           <button type="button" @click="cur.board.mode === 'debug' && gbTapStep(i)" :disabled="solved || cur.board.mode !== 'debug'"
             class="js-gb-step min-w-[3rem] h-12 px-3 rounded-xl border-2 text-xl font-bold text-content-default disabled:cursor-default"
@@ -18,8 +20,11 @@
       {# Draw: the model to copy, then the paper (tap two points: a segment) #}
       <template x-if="cur.board.mode === 'draw'">
         <div>
-          <div x-show="cur.board.task === 'copy'" class="js-gb-model mx-auto mb-3 p-2 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600" :style="'max-width: ' + Math.min(14, 2 + 2.5 * Math.max(...cur.board.model ? cur.board.model.flat().map((p) => p[1] + 1) : [1])) + 'rem'" x-html="gbModelSvg"></div>
-          <div class="js-gb-paper mx-auto touch-manipulation cursor-pointer rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500" :style="'max-width: ' + Math.min(26, 3 + cur.board.cols * 2.6) + 'rem'" tabindex="0" role="application" aria-label="Quadrillage : touche un point, puis un autre, pour tracer un trait. Flèches et Entrée au clavier." @click="gbDrawClick($event)" @keydown="gbDrawKey($event)" x-html="gbDrawSvg"></div>
+          {# side by side on a landscape screen that is not tall enough for the model above the paper #}
+          <div class="js-gb-draw">
+            <div x-show="cur.board.task === 'copy'" class="js-gb-model mx-auto mb-3 p-2 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600" :style="'max-width: ' + Math.min(14, 2 + 2.5 * Math.max(...cur.board.model ? cur.board.model.flat().map((p) => p[1] + 1) : [1])) + 'rem'" x-html="gbModelSvg"></div>
+            <div class="js-gb-paper mx-auto touch-manipulation cursor-pointer rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500" :style="'max-width: ' + Math.min(26, 3 + cur.board.cols * 2.6) + 'rem'" tabindex="0" role="application" aria-label="Quadrillage : touche un point, puis un autre, pour tracer un trait. Flèches et Entrée au clavier." @click="gbDrawClick($event)" @keydown="gbDrawKey($event)" x-html="gbDrawSvg"></div>
+          </div>
           <div class="flex justify-center gap-2 mt-3">
             <button type="button" @click="gbUndoSeg()" :disabled="solved || !gbSegs.length" aria-label="Effacer le dernier trait" class="min-w-[4rem] h-12 px-3 rounded-xl border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-xl text-content-default disabled:opacity-40">↶</button>
             <button type="button" @click="gbClear()" :disabled="solved || !gbSegs.length" aria-label="Tout effacer" class="min-w-[4rem] h-12 px-3 rounded-xl border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-xl text-content-default disabled:opacity-40">🗑️</button>
@@ -28,7 +33,7 @@
       </template>
 
       {# Grid #}
-      <div x-show="cur.board.mode !== 'draw'" class="relative grid mx-auto" :class="cur.board.mode === 'area' ? 'gap-0' : 'gap-1'" :style="'grid-template-columns: repeat(' + cur.board.cols + ', minmax(0, 1fr)); max-width: ' + Math.min(24, cur.board.cols * 4) + 'rem'">
+      <div x-show="cur.board.mode !== 'draw'" class="js-gb-grid relative grid mx-auto" :class="cur.board.mode === 'area' ? 'gap-0' : 'gap-1'" :style="'grid-template-columns: repeat(' + cur.board.cols + ', minmax(0, 1fr)); max-width: ' + Math.min(24, cur.board.cols * 4) + 'rem'">
         <template x-for="cell in gbCells" :key="cell.r + '-' + cell.c">
           <button type="button" @click="gbTapCell(cell.r, cell.c)" :disabled="solved || cell.lock" :aria-label="cell.label"
             class="js-gb-cell relative aspect-square flex items-center justify-center text-2xl sm:text-3xl leading-none disabled:cursor-default"
@@ -48,7 +53,7 @@
 
       {# Write: the pupil's program and the instruction buttons #}
       <template x-if="cur.board.mode === 'write'">
-        <div class="mt-4">
+        <div class="js-gb-write mt-4">
           <div class="flex flex-wrap justify-center items-center gap-2 min-h-[3rem] mb-3" aria-live="polite">
             <template x-for="(t, i) in gbProg" :key="i">
               <span class="min-w-[2.5rem] h-10 px-2 rounded-lg border-2 border-primary-400 bg-primary-50 dark:bg-primary-900/20 text-lg font-bold flex items-center justify-center text-content-default" x-text="gbLabel(t)"></span>
@@ -67,6 +72,8 @@
           </div>
         </div>
       </template>
+
+      </div>
 
       {# Vérifier: write and mirror always, follow above maternelle (a kid's tap checks at once); debug taps check #}
       <div x-show="cur.board.mode === 'write' || cur.board.mode === 'mirror' || cur.board.mode === 'area' || cur.board.mode === 'draw' || (cur.board.mode === 'follow' && !kid)" class="flex justify-center mt-4">

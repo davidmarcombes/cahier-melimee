@@ -2,7 +2,7 @@
 type: number-check
 title: "Combien manque-t-il ?"
 generator: comptageFruits
-repeat: 12
+repeat: 6
 params:
   mode: add-trou
   countMin: 1

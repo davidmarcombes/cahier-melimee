@@ -2,7 +2,7 @@
 type: click-blocks
 title: "Colorie les blocs"
 generator: blocsValeurPosition
-repeat: 8
+repeat: 6
 params:
   min: 11
   max: 99

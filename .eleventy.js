@@ -41,138 +41,8 @@ function renderShorthands(str) {
   });
 }
 
-// ── Bar Model SVG generator ──────────────────────────────────────────────────
-function genBarModelSvg(bm) {
-  const W = 360,
-    PX = 20,
-    BAR_H = 42,
-    GAP = 12;
-  const F = 'font-family="system-ui,sans-serif"';
-  const ans = String(bm.answer ?? '');
-  // "1 250" → 1250 (parseFloat stops at the space)
-  const num = (v) => parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
-
-  if (bm.mode === 'part-whole') {
-    const wholeIsUnk = String(bm.whole) === '?';
-    const wholeNum = wholeIsUnk ? num(ans) : num(bm.whole);
-    const parts = (bm.parts || []).map((p) => ({
-      isUnk: String(p) === '?',
-      val: String(p) === '?' ? num(ans) : num(p),
-      label: String(p).replace('.', ','),
-    }));
-    const hasPartLabels = bm.partLabels && bm.partLabels.length;
-    const PY = 26;
-    const SVG_H = PY + BAR_H + GAP + BAR_H + (hasPartLabels ? 22 : 10) + PY;
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W + PX * 2} ${SVG_H}" role="img">`;
-    if (bm.wholeLabel) s += `<text x="${PX}" y="14" font-size="11" fill="var(--cs)" ${F}>${bm.wholeLabel}</text>`;
-    // Whole bar
-    s += `<rect x="${PX}" y="${PY}" width="${W}" height="${BAR_H}" rx="5" fill="var(--p)" fill-opacity="0.2" stroke="var(--p)" stroke-width="2"/>`;
-    s += `<text x="${PX + W / 2}" y="${PY + BAR_H / 2 + 6}" text-anchor="middle" font-size="17" font-weight="700" fill="var(--p)" ${F}>${wholeIsUnk ? '?' : String(bm.whole)}</text>`;
-    // Parts
-    const y2 = PY + BAR_H + GAP;
-    const STROKES = ['var(--a)', 'var(--green)', 'var(--purple)'];
-    // Space between two parts; the outer edges stay aligned with the whole bar
-    const HGAP = 10;
-    let x = PX;
-    for (let i = 0; i < parts.length; i++) {
-      const pw = Math.max(4, (parts[i].val / wholeNum) * W);
-      const stroke = parts[i].isUnk ? 'var(--cs)' : STROKES[i % STROKES.length];
-      const fill = parts[i].isUnk ? 'var(--sc)' : stroke;
-      const fillOp = parts[i].isUnk ? '1' : '0.2';
-      const dash = parts[i].isUnk ? ' stroke-dasharray="6,4"' : '';
-      const rx = x + (i > 0 ? HGAP / 2 : 0);
-      const rw = Math.max(4, pw - (i > 0 ? HGAP / 2 : 0) - (i < parts.length - 1 ? HGAP / 2 : 0));
-      s += `<rect x="${rx}" y="${y2}" width="${rw}" height="${BAR_H}" rx="4" fill="${fill}" fill-opacity="${fillOp}" stroke="${stroke}" stroke-width="2"${dash}/>`;
-      const tSize = parts[i].isUnk ? 22 : 15;
-      s += `<text x="${rx + rw / 2}" y="${y2 + BAR_H / 2 + 6}" text-anchor="middle" font-size="${tSize}" font-weight="700" fill="${parts[i].isUnk ? 'var(--cs)' : stroke}" ${F}>${parts[i].label}</text>`;
-      if (hasPartLabels && bm.partLabels[i])
-        s += `<text x="${rx + rw / 2}" y="${y2 + BAR_H + 16}" text-anchor="middle" font-size="10" fill="var(--cs)" ${F}>${bm.partLabels[i]}</text>`;
-      x += pw;
-    }
-    s += '</svg>';
-    return s;
-  }
-
-  if (bm.mode === 'comparison') {
-    const refNum = num(bm.ref);
-    const compIsUnk = String(bm.compared) === '?';
-    const compNum = compIsUnk ? num(ans) : num(bm.compared);
-    const maxNum = Math.max(refNum, compNum);
-    const refW = (refNum / maxNum) * W;
-    const compW = (compNum / maxNum) * W;
-    const PY = 26;
-    const comparisonGap = 30;
-    const diffH = Math.abs(refW - compW) > 10 ? 26 : 0;
-    const SVG_H = PY + BAR_H + comparisonGap + BAR_H + diffH + PY;
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W + PX * 2} ${SVG_H}" role="img">`;
-    const y1 = PY,
-      y2 = PY + BAR_H + comparisonGap;
-    if (bm.refLabel) s += `<text x="${PX}" y="${y1 - 6}" font-size="11" fill="var(--cs)" ${F}>${bm.refLabel}</text>`;
-    if (bm.compLabel) s += `<text x="${PX}" y="${y2 - 6}" font-size="11" fill="var(--cs)" ${F}>${bm.compLabel}</text>`;
-    // Ref bar
-    s += `<rect x="${PX}" y="${y1}" width="${refW}" height="${BAR_H}" rx="5" fill="var(--p)" fill-opacity="0.2" stroke="var(--p)" stroke-width="2"/>`;
-    s += `<text x="${PX + refW / 2}" y="${y1 + BAR_H / 2 + 6}" text-anchor="middle" font-size="16" font-weight="700" fill="var(--p)" ${F}>${bm.ref}</text>`;
-    // Compared bar
-    const cStroke = compIsUnk ? 'var(--cs)' : 'var(--a)';
-    const cFill = compIsUnk ? 'var(--sc)' : 'var(--a)';
-    const cDash = compIsUnk ? ' stroke-dasharray="6,4"' : '';
-    s += `<rect x="${PX}" y="${y2}" width="${compW}" height="${BAR_H}" rx="5" fill="${cFill}" fill-opacity="${compIsUnk ? '1' : '0.2'}" stroke="${cStroke}" stroke-width="2"${cDash}/>`;
-    s += `<text x="${PX + compW / 2}" y="${y2 + BAR_H / 2 + 6}" text-anchor="middle" font-size="${compIsUnk ? 22 : 16}" font-weight="700" fill="${cStroke}" ${F}>${bm.compared}</text>`;
-    // Difference bracket
-    if (diffH > 0) {
-      const minW = Math.min(refW, compW),
-        maxW = Math.max(refW, compW);
-      const by = y2 + BAR_H + 6;
-      s += `<line x1="${PX + minW}" y1="${by}" x2="${PX + maxW}" y2="${by}" stroke="var(--cs)" stroke-width="1.5"/>`;
-      s += `<line x1="${PX + minW}" y1="${by - 4}" x2="${PX + minW}" y2="${by + 4}" stroke="var(--cs)" stroke-width="1.5"/>`;
-      s += `<line x1="${PX + maxW}" y1="${by - 4}" x2="${PX + maxW}" y2="${by + 4}" stroke="var(--cs)" stroke-width="1.5"/>`;
-      const dl = bm.diffLabel || (bm.diff !== undefined ? String(bm.diff) : '?');
-      s += `<text x="${PX + (minW + maxW) / 2}" y="${by + 16}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--cs)" ${F}>${dl}</text>`;
-    }
-    s += '</svg>';
-    return s;
-  }
-  return '';
-}
-
-// ── Bar model built by the pupil (bm.build) ──────────────────────────────────
-// Rows of boxes drawn to scale (w: % of the longest bar); the pupil puts each chip — the numbers of
-// the statement, the « ? », and `extra` numbers that are not used — in a box. Comparison: the dashed
-// box after the shorter bar is the gap.
-function barModelBuild(bm) {
-  const num = (v) => parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
-  const val = (v) => (String(v) === '?' ? num(bm.answer) : num(v));
-  const pct = (v, of) => Math.round((v / of) * 1000) / 10;
-  let rows;
-  if (bm.mode === 'part-whole') {
-    const whole = val(bm.whole);
-    rows = [
-      { label: bm.wholeLabel || '', cells: [{ key: 'whole', want: String(bm.whole), w: 100 }] },
-      {
-        label: '',
-        cells: bm.parts.map((p, i) => ({
-          key: 'p' + i,
-          want: String(p),
-          w: pct(val(p), whole),
-          name: (bm.partLabels || [])[i] || '',
-        })),
-      },
-    ];
-  } else {
-    const ref = val(bm.ref),
-      comp = val(bm.compared),
-      top = Math.max(ref, comp);
-    const diff = bm.diff !== undefined ? String(bm.diff) : '?';
-    const bar = (key, v, label) => {
-      const cells = [{ key, want: String(bm[key]), w: pct(v, top) }];
-      if (v < top) cells.push({ key: 'diff', want: diff, w: pct(top - v, top), dashed: true });
-      return { label: label || '', cells };
-    };
-    rows = [bar('ref', ref, bm.refLabel), bar('compared', comp, bm.compLabel)];
-  }
-  const wants = rows.flatMap((r) => r.cells.map((c) => c.want));
-  return { mode: bm.mode, rows, chips: [...wants, ...(bm.extra || []).map(String)] };
-}
+// Bar models (drawing + the pupil-built boxes): shared with the generators (src/assets/js/generators/_bar.js)
+const { genBarModelSvg, barModelBuild } = require('./src/assets/js/generators/_bar.js');
 
 module.exports = async function (eleventyConfig) {
   // LaTeX support using MathML (Zero-runtime JS/CSS on client)
@@ -186,6 +56,14 @@ module.exports = async function (eleventyConfig) {
   eleventyConfig.setLibrary('md', md);
 
   // Filter to render strings that contain LaTeX (useful for frontmatter)
+  // Bar model drawing for content pages (problèmes de référence): {{ {mode, …, answer} | barModelSvg | safe }}
+  eleventyConfig.addFilter('barModelSvg', (bm) => genBarModelSvg(bm));
+  // Two changes in a row and a combinations table, same drawings as the exercises:
+  // {{ [['Lundi', '+20'], …] | chainHtml | safe }} · {{ {rows, cols, cell} | gridHtml | safe }}
+  const storyDrawings = require('./src/assets/js/generators/problemes.js').drawings;
+  eleventyConfig.addFilter('chainHtml', (cells) => storyDrawings.chainHtml(cells));
+  eleventyConfig.addFilter('gridHtml', (g) => storyDrawings.gridHtml(g));
+
   eleventyConfig.addFilter('renderMath', (content) => {
     if (!content) return '';
     // Use renderInline if it's likely a short string, otherwise render
@@ -461,7 +339,13 @@ module.exports = async function (eleventyConfig) {
       needed.add(mod);
     }
     if (!needed.size) return [];
-    return ['_core', ...generators.MODULES.filter((m) => needed.has(m))].map((m) => `/assets/js/generators/${m}.js`);
+    // lecture.js reads its stories from problemes.js (window.StoryEngine); problemes.js draws bar models
+    // with _bar.js (window.BarModel)
+    if (needed.has('lecture')) needed.add('problemes');
+    const deps = needed.has('problemes') ? ['_bar'] : [];
+    return ['_core', ...deps, ...generators.MODULES.filter((m) => needed.has(m))].map(
+      (m) => `/assets/js/generators/${m}.js`
+    );
   });
 
   // Extract unique exercise types from a series (for conditional template includes).
@@ -472,9 +356,14 @@ module.exports = async function (eleventyConfig) {
   });
 
   const instructionClipsPath = path.join(__dirname, 'src/assets/audio/voice-pilot/instructions.json');
-  const instructionClips = fs.existsSync(instructionClipsPath)
-    ? JSON.parse(fs.readFileSync(instructionClipsPath, 'utf8'))
-    : {};
+  const loadInstructionClips = () =>
+    fs.existsSync(instructionClipsPath) ? JSON.parse(fs.readFileSync(instructionClipsPath, 'utf8')) : {};
+  let instructionClips = loadInstructionClips();
+  // Re-read on every build: under `eleventy --serve`, clips generated after the server started
+  // (generate:voice-pilot) would otherwise stay « Clip audio indisponible » until a restart
+  eleventyConfig.on('eleventy.before', () => {
+    instructionClips = loadInstructionClips();
+  });
 
   // Convert exercises to a JSON payload for the Alpine.js seriesPlayer component
   eleventyConfig.addFilter('seriesPayload', function (exercises) {
@@ -514,6 +403,8 @@ module.exports = async function (eleventyConfig) {
           type: ex.data.type || 'number-check',
           body: (ex.templateContent || '').trim(),
           _gen: { name: ex.data.generator, params: ex.data.params || {}, count: repeat },
+          // calculator: true — the problem is about the reasoning, not the calculation (a 🧮 to open)
+          ...(ex.data.calculator ? { calculator: true } : {}),
         };
         if (ex.data.say) {
           placeholder.say = String(ex.data.say);
@@ -574,6 +465,7 @@ module.exports = async function (eleventyConfig) {
               ? md.render(interpolate(String(ex.data.body))).trim()
               : '',
         };
+        if (ex.data.calculator) item.calculator = true;
         if (spokenPrompt) {
           item.say = interpolate(String(spokenPrompt));
           const phrase = item.say.replace(/\s+/g, ' ').trim();
@@ -599,6 +491,14 @@ module.exports = async function (eleventyConfig) {
                 .toLowerCase(),
             ];
 
+        // A word-problem answer written with its unit (« 45 min », « 140 € ») also takes the bare number
+        if (ex.data.type === 'problem') {
+          for (const a of [...item.answers]) {
+            const m = a.match(/^(\d[\d\s.,]*?)\s*(?:min|h|s|€|c|%|mm|cm|dm|m|km|g|kg|t|ml|cl|dl|l)$/);
+            if (m && !item.answers.includes(m[1].trim())) item.answers.push(m[1].trim());
+          }
+        }
+
         // 5. Specialized Type Handling
         if (ex.data.type === 'fraction') {
           item.fraction = {
@@ -616,6 +516,9 @@ module.exports = async function (eleventyConfig) {
           );
           item.stripChoices = ex.data.choices.map((choice) => md.renderInline(interpolate(String(choice))));
           item.stripAnswers = ex.data.answers.map(Number);
+          if (ex.data.reuse) item.stripReuse = true;
+          // invent: the pupil's own pattern (a rhythm « ABB » or « libre »); answers = one example
+          if (ex.data.invent) item.stripInvent = String(ex.data.invent);
         }
 
         if (ex.data.hour != null) item.hour = Number(interpolate(String(ex.data.hour)));
@@ -804,6 +707,8 @@ module.exports = async function (eleventyConfig) {
         if (ex.data.tiles && ex.data.type !== 'svg-tiles') {
           item.tiles = ex.data.tiles.map((t) => md.renderInline(interpolate(String(t))));
           item.tileAnswers = (ex.data.tileAnswers || []).map(Number);
+          // positional: a queue / necklace — one row that never wraps (tiles shrink), as in maternelle
+          if (ex.data.positional) item.tileRow = true;
         }
 
         if (ex.data.type === 'svg-tiles' && ex.data.tiles) {
@@ -938,7 +843,11 @@ module.exports = async function (eleventyConfig) {
         }
 
         if (ex.data.type === 'classify' && ex.data.categories && ex.data.items) {
-          item.categories = ex.data.categories.map((c) => ({ id: String(c.id), label: interpolate(String(c.label)) }));
+          item.categories = ex.data.categories.map((c) => ({
+            id: String(c.id),
+            label: interpolate(String(c.label ?? '')),
+            ...(c.svg ? { svg: String(c.svg) } : {}),
+          }));
           const items = ex.data.items.map((it) => ({
             html: md.renderInline(interpolate(String(it.html))),
             cat: String(it.cat),
@@ -1875,7 +1784,16 @@ module.exports = async function (eleventyConfig) {
       'target-blocks',
       'hundred-board',
       'dice-game',
+      'story-steps',
       'decimal-blocks',
+      'fraction-wall',
+      'prob-tree',
+      'glisse-nombre',
+      'partage',
+      'array-grid',
+      'balance',
+      'prop-table',
+      'report-cotes',
     ];
     const CSV_CLASSES = [
       'A1.1',

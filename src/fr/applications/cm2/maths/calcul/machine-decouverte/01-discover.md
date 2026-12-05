@@ -5,7 +5,7 @@ generator: functionMachineDiscover
 params:
   min: 3
   max: 15
-repeat: 8
+repeat: 6
 ---
 
 Observe les entrées et les sorties, puis trouve la règle de la machine.

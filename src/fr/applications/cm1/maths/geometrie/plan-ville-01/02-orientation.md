@@ -2,7 +2,7 @@
 type: mcq
 title: Nord, sud, est, ouest
 generator: planVille
-repeat: 2
+repeat: 1
 params:
   ask: direction
 ---

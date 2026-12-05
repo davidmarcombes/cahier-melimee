@@ -2,7 +2,7 @@
 type: number-check
 title: "Décode et calcule"
 generator: decodageEmojis
-repeat: 10
+repeat: 6
 params:
   level: ce1
 ---

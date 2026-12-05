@@ -2,7 +2,7 @@
 type: classify
 title: "Place chaque nombre dans la bonne colonne"
 generator: classerMultiples
-repeat: 12
+repeat: 6
 params:
   divisors: [3, 4, 9]
   countPerCat: 2

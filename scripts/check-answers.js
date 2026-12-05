@@ -35,6 +35,7 @@ const { tbProblem } = require('./lib/target-blocks.js');
 const { sgProblem } = require('./lib/strategy-game.js');
 const { hbProblem } = require('./lib/hundred-board.js');
 const { dgProblem } = require('./lib/dice-game.js');
+const { rcProblem } = require('./lib/report-cotes.js');
 
 // ─── Units ────────────────────────────────────────────────────────────────────
 
@@ -120,6 +121,24 @@ function constantStep(values) {
   if (values[0] !== 0) {
     const r = values[1] / values[0];
     if (values.every((v, i) => i === 0 || same(v / values[i - 1], r))) return null;
+  }
+  // CM1 « suites évolutives » : two steps taking turns (80 ; 85 ; 83 ; 88 ; 86…), or ×a then +b (2 ; 5 ; 11 ; 23…)
+  const diffs = values.slice(1).map((v, i) => v - values[i]);
+  if (values.length >= 5 && diffs.every((x, i) => i < 2 || same(x, diffs[i - 2]))) return null;
+  if (values.length >= 4 && values[1] !== values[0]) {
+    const a = (values[2] - values[1]) / (values[1] - values[0]);
+    const b = values[1] - a * values[0];
+    if (a !== 1 && values.every((v, i) => i === 0 || same(v, a * values[i - 1] + b))) return null;
+  }
+  // a step that grows by the same amount each time (1 ; 2 ; 4 ; 7 ; 11…: +1, +2, +3…)
+  if (values.length >= 5 && diffs.every((x, i) => i < 2 || same(x - diffs[i - 1], diffs[1] - diffs[0]))) return null;
+  // two rules taking turns, each adding or multiplying the same way every time (5 ; 10 ; 8 ; 16 ; 14…: ×2, −2)
+  if (values.length >= 5) {
+    const steps = values.slice(1).map((v, i) => [values[i], v]);
+    const oneRule = (pairs) =>
+      pairs.every(([u, v]) => same(v - u, pairs[0][1] - pairs[0][0])) ||
+      (pairs.every(([u]) => u !== 0) && pairs.every(([u, v]) => same(v / u, pairs[0][1] / pairs[0][0])));
+    if ([0, 1].every((k) => oneRule(steps.filter((_, i) => i % 2 === k)))) return null;
   }
   return `sequence ${values.map(fmt).join(', ')} has no constant step`;
 }
@@ -394,6 +413,8 @@ CHECKS['strategy-game'] = (e) => sgProblem(e.sg);
 CHECKS['hundred-board'] = (e) => hbProblem(e.hb);
 // Every first roll can be played, the dice and tiles are in range (scripts/lib/dice-game.js)
 CHECKS['dice-game'] = (e) => dgProblem(e.dg);
+// Perimeters au compas: whole-cm sides read from the vertices, the answer worked out again (lib/report-cotes.js)
+CHECKS['report-cotes'] = (e) => rcProblem(e.rc);
 
 // ─── Run ──────────────────────────────────────────────────────────────────────
 

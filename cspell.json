@@ -17,6 +17,7 @@
   ],
   "words": [
     "diag",
+    "ortho",
     "some",
     "trapeze",
     "Alpine",
@@ -156,7 +157,16 @@
     "isocele",
     "trapezeRectangle",
     "triangleQuelconque",
-    "triangleRectangleQ"
+    "triangleRectangleQ",
+    "ecart",
+    "dixiemes",
+    "centiemes",
+    "milliemes",
+    "thermo",
+    "down",
+    "huge",
+    "parallele",
+    "reunir"
   ],
   "ignoreWords": [
     "true",

@@ -1,0 +1,10 @@
+---
+type: "mcq"
+title: "Quel programme ?"
+choices: ["Trace un carré ABCD. Trace ses diagonales : elles se coupent en O. Trace le cercle de centre O qui passe par A.", "Trace un carré ABCD. Trace le cercle de centre A qui passe par C.", "Trace un cercle de centre O. Trace un carré ABCD dont le côté est un rayon du cercle.", "Trace un carré ABCD. Place O au milieu de [AB]. Trace le cercle de centre O qui passe par A."]
+answer: "Trace un carré ABCD. Trace ses diagonales : elles se coupent en O. Trace le cercle de centre O qui passe par A."
+---
+
+<div class="not-prose flex flex-wrap items-center justify-center gap-4"><div class="flex justify-center shrink basis-60"><svg viewBox="0 0 220 200" width="100%" style="max-width:231px;max-height:11rem" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="La figure à construire"><polygon points="50,160 170,160 170,40 50,40" stroke="var(--p)" stroke-width="2.5" fill="none"/><line x1="50" y1="160" x2="170" y2="40" stroke="var(--cs)" stroke-width="1.5"/><line x1="170" y1="160" x2="50" y2="40" stroke="var(--cs)" stroke-width="1.5"/><circle cx="110" cy="100" r="85" fill="none" stroke="var(--a)" stroke-width="2.5"/><text x="40" y="176" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="var(--ct)">A</text><text x="180" y="176" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="var(--ct)">B</text><text x="180" y="34" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="var(--ct)">C</text><text x="40" y="34" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="var(--ct)">D</text><text x="122" y="96" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="var(--ct)">O</text><circle cx="110" cy="100" r="2.5" fill="var(--ct)"/></svg></div></div>
+
+Quel programme construit cette figure ? Le cercle passe par les quatre sommets du carré.

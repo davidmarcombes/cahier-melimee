@@ -2,7 +2,7 @@
 type: number-check
 title: "Combien de traits ?"
 generator: problemesDivision
-repeat: 6
+repeat: 1
 params:
   mode: coupe
   ask: traits

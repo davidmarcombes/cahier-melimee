@@ -2,7 +2,7 @@
 type: number-check
 title: "Trouve la règle."
 generator: suitesRegle
-repeat: 6
+repeat: 1
 params:
   mode: regle
   kind: ajouter

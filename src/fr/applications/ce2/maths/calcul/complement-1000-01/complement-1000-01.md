@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: complementNombre
-repeat: 8
+repeat: 6
 params:
   target: 1000
   step: 100

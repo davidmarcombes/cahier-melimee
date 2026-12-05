@@ -2,7 +2,7 @@
 type: sequence
 title: "Complète la suite."
 generator: suiteAvecControle
-repeat: 7
+repeat: 5
 params:
   steps: [2, 5, 10, 20, 25, 50, 100]
   startMax: 300

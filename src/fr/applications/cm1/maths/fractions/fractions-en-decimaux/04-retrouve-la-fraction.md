@@ -2,7 +2,7 @@
 type: number-check
 title: "Retrouve la fraction"
 generator: fractionVersDecimal
-repeat: 6
+repeat: 1
 params:
   mode: inverse
   maxInt: 3

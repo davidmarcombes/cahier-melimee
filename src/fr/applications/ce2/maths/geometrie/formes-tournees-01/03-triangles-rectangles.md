@@ -6,7 +6,7 @@ params:
   target: triangleRectangle
   turn: all
   near: true
-repeat: 3
+repeat: 2
 ---
 
 Certains angles sont presque droits : vérifie avec ton équerre.

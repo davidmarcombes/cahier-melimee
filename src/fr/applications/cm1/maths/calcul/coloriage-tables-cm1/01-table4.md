@@ -2,7 +2,7 @@
 type: magic-color
 title: "Colorie les multiples de 4 en orange, les autres en blanc."
 generator: magicColorGrid
-repeat: 3
+repeat: 2
 params:
   rule: multiples-of
   value: 4

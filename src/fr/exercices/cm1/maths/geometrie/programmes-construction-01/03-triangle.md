@@ -1,0 +1,15 @@
+---
+type: "mcq"
+title: "Quelle figure obtiens-tu ?"
+choices: ["<svg viewBox=\"0 0 80 50\" width=\"80\" height=\"50\" aria-label=\"losange\"><polygon points=\"40,4 66,25 40,46 14,25\" fill=\"#bfdbfe\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/></svg>", "<svg viewBox=\"0 0 80 50\" width=\"80\" height=\"50\" aria-label=\"carré\"><rect x=\"22\" y=\"5\" width=\"40\" height=\"40\" fill=\"#bfdbfe\" stroke=\"currentColor\" stroke-width=\"2\"/></svg>", "<svg viewBox=\"0 0 80 50\" width=\"80\" height=\"50\" aria-label=\"rectangle\"><rect x=\"6\" y=\"10\" width=\"68\" height=\"30\" fill=\"#bfdbfe\" stroke=\"currentColor\" stroke-width=\"2\"/></svg>", "<svg viewBox=\"0 0 80 50\" width=\"80\" height=\"50\" aria-label=\"triangle rectangle\"><polygon points=\"10,44 70,44 10,6\" fill=\"#bfdbfe\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/></svg>"]
+answer: "<svg viewBox=\"0 0 80 50\" width=\"80\" height=\"50\" aria-label=\"triangle rectangle\"><polygon points=\"10,44 70,44 10,6\" fill=\"#bfdbfe\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/></svg>"
+compact: true
+---
+
+**1.** Trace un segment [AB] de 6 cm.
+
+**2.** Trace la perpendiculaire à (AB) en A.
+
+**3.** Place C sur cette droite, à 4 cm de A.
+
+**4.** Trace [BC].

@@ -501,7 +501,29 @@ describe('moneySvg', () => {
 });
 
 // ─── memoryCardHtml ───────────────────────────────────────────────────────────
-const { diceSvg, memoryCardHtml } = new Function(appSrc + '\nreturn { diceSvg, memoryCardHtml };')();
+const { diceSvg, memoryCardHtml, numberLineSvg } = new Function(
+  appSrc + '\nreturn { diceSvg, memoryCardHtml, numberLineSvg };'
+)();
+
+describe('numberLineSvg', () => {
+  it('formats large numbers and spaces labels to prevent overlap', () => {
+    const svg = numberLineSvg({
+      mode: 'read',
+      min: 0,
+      max: 1000000,
+      step: 100000,
+      value: 700000,
+      label: 'A',
+    });
+    // Valid XML snippet wrapped in svg
+    expect(validateXml(`<svg xmlns="http://www.w3.org/2000/svg">${svg}</svg>`).valid).toBe(true);
+    // Labels use thin space for thousands
+    expect(svg).toContain('1\u202f000\u202f000');
+    // Stride applies: not all 11 ticks carry text labels, preventing horizontal collision
+    const textMatches = svg.match(/<text x="[^"]*" y="82"[^>]*>([^<]+)<\/text>/g);
+    expect(textMatches.length).toBeLessThan(11);
+  });
+});
 
 describe('memoryCardHtml', () => {
   it('draws n pips, on two dice (5 + rest) above 6', () => {

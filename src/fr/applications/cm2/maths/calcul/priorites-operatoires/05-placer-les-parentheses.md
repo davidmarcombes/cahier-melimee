@@ -2,7 +2,7 @@
 type: mcq
 title: "Quel calcul donne le bon résultat ?"
 generator: calculPriorites
-repeat: 5
+repeat: 1
 params:
   mode: placer
   maxN: 12

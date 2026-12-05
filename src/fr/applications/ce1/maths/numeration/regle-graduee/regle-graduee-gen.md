@@ -2,7 +2,7 @@
 type: ruler
 title: "Lecture sur la règle graduée"
 generator: "ruler"
-repeat: 8
+repeat: 6
 params:
   min: 0
   max: 20

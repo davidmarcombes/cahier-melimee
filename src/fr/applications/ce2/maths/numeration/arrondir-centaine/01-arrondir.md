@@ -2,7 +2,7 @@
 type: number-check
 title: "Arrondir à la centaine"
 generator: arrondirNombre
-repeat: 10
+repeat: 3
 params:
   order: 2
   magnitude: 3

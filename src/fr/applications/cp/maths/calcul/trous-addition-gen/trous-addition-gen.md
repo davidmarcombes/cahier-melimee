@@ -2,7 +2,7 @@
 type: number-check
 title: "Trouve le nombre manquant"
 generator: "additionTrou"
-repeat: 10
+repeat: 6
 params:
   minTotal: 7
   maxTotal: 18

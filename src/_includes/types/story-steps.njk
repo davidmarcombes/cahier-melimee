@@ -1,0 +1,148 @@
+{# Story steps — a story shown stage by stage (numbers hidden, then revealed; a question to find, then to answer) #}
+{# Data: ss.stages[] = { html: the story at this stage, ask: { text, kind: choice | number | diagram | multi | order | build, choices[], answer (choice index / number / indices for multi, the right order for order), unit, done (« {} » = what was found), cols, hint / hintExtra / hintMissing } } #}
+<div x-show="cur.type === 'story-steps'" class="space-y-4">
+  <template x-if="cur.ss">
+    <div class="space-y-4">
+      <div class="js-ss-story bg-surface-subtle rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-6">
+        <div class="prose dark:prose-invert text-base sm:text-lg max-w-none text-pretty" x-html="(cur.ss.stages[ssStage] || {}).html"></div>
+      </div>
+
+      {# What was found at the earlier stages: folded away by default (the screen stays minimal); a tap on « Déjà
+         trouvé » shows it. Closed again on every new exercise. prose: the sentences written so far as one
+         running text, no ticks (a construction programme) #}
+      <details x-show="ssDone.length" x-effect="cur; $el.open = false" class="js-ss-done group text-sm">
+        <summary class="inline-flex items-center gap-1.5 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden rounded-full border-2 border-slate-200 dark:border-slate-700 bg-surface-subtle px-3 py-1.5 font-semibold text-content-subtle hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="transition-transform group-open:rotate-90"><path d="M9 6l6 6-6 6"/></svg><span x-text="'Déjà trouvé (' + ssDone.length + ')'"></span></summary>
+        <p x-show="cur.ss.prose" class="mt-2 text-green-700 dark:text-green-300" x-html="ssDone.join(' ')"></p>
+        <div x-show="!cur.ss.prose" class="mt-2" :class="cur.ss.compactDone ? 'flex flex-wrap gap-x-4 gap-y-1' : 'space-y-1'">
+          <template x-for="(d, k) in ssDone" :key="'ssd' + k">
+            <p class="text-green-700 dark:text-green-300 flex gap-2"><span aria-hidden="true">✔</span><span x-html="d"></span></p>
+          </template>
+        </div>
+      </details>
+
+      <p class="font-semibold text-content-default" x-html="ssAsk.text"></p>
+
+      <template x-if="ssAsk.kind === 'choice'">
+        {# pictures: drawings to choose (« Quel schéma ? »), side by side from sm so they all show at once; cols: short choices on one row #}
+        <div class="grid gap-2" :class="ssAsk.pictures ? (ssAsk.choices.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3') : ssAsk.cols ? 'grid-cols-3 text-center' : ''">
+          <template x-for="(choice, i) in ssAsk.choices" :key="ssStage + '-' + i">
+            <button type="button" @click="ssTap(i)" :disabled="solved"
+              class="js-ss-choice w-full rounded-xl border-2 font-medium text-base transition-all"
+              :class="(ssAsk.pictures ? 'px-2 py-2 flex justify-center ' : 'px-4 py-3 text-left ') + (ssWrong === i ? 'border-red-400 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 animate-shake' : 'border-slate-200 dark:border-slate-700 bg-surface-subtle text-content-default hover:border-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/10')">
+              <span x-html="choice" :class="ssAsk.pictures && 'block w-full'"></span>
+            </button>
+          </template>
+        </div>
+      </template>
+
+      {# multi: tap every right choice, then Vérifier · order: tap the cards in the order asked (each gets its number) #}
+      <template x-if="ssAsk.kind === 'multi' || ssAsk.kind === 'order'">
+        <div class="space-y-3">
+          <div class="grid gap-2" :class="ssAsk.cols && 'sm:grid-cols-2'">
+            <template x-for="(choice, i) in ssAsk.choices" :key="ssStage + '-m' + i">
+              <button type="button" @click="ssToggle(i)" :disabled="solved" :aria-pressed="ssSel.includes(i) ? 'true' : 'false'"
+                class="js-ss-pick w-full flex items-center gap-3 px-3 py-2 text-left rounded-xl border-2 font-medium text-base transition-all"
+                :class="ssSel.includes(i) ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-content-default' : 'border-slate-200 dark:border-slate-700 bg-surface-subtle text-content-default hover:border-primary-400'">
+                <span class="shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center text-sm font-extrabold"
+                  :class="ssSel.includes(i) ? 'border-primary-600 bg-primary-500 text-white' : 'border-slate-300 dark:border-slate-600'"
+                  x-text="ssSel.includes(i) ? (ssAsk.kind === 'order' ? ssSel.indexOf(i) + 1 : '✓') : ''" aria-hidden="true"></span>
+                <span x-html="choice" class="min-w-0"></span>
+              </button>
+            </template>
+          </div>
+          <div class="flex justify-center">
+            <button type="button" @click="check()" :disabled="solved || !ssSel.length || (ssAsk.kind === 'order' && ssSel.length < ssAsk.choices.length)"
+              class="px-6 py-3 text-lg font-bold rounded-2xl bg-primary-500 text-white hover:bg-primary-600 shadow-md transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">Vérifier</button>
+          </div>
+        </div>
+      </template>
+
+      {# build: tap the word pills in order to write the sentence; a pill of the sentence goes back to the tray #}
+      <template x-if="ssAsk.kind === 'build'">
+        <div class="space-y-3">
+          <div class="js-ss-line min-h-[3.5rem] flex flex-wrap items-center gap-2 p-2 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800" aria-live="polite">
+            <template x-for="(i, k) in ssBuilt" :key="'b' + ssStage + '-' + k + '-' + i">
+              <button type="button" @click="ssUnbuild(k)" :disabled="solved" :aria-label="'Enlever « ' + ssAsk.pills[i] + ' »'"
+                class="js-ss-built px-3 h-11 rounded-full border-2 border-primary-500 bg-primary-100 dark:bg-primary-900/30 text-content-default font-semibold text-base transition-all active:scale-95"
+                x-text="ssAsk.pills[i]"></button>
+            </template>
+            <span x-show="ssBuilt.length && ssAsk.end" class="text-xl font-bold text-content-default" x-text="ssAsk.end"></span>
+            <span x-show="!ssBuilt.length" class="text-sm text-content-subtle px-2" x-text="ssAsk.placeholder || 'Ta phrase…'"></span>
+          </div>
+          <div class="flex flex-wrap justify-center gap-2">
+            <template x-for="(pill, i) in ssAsk.pills" :key="ssStage + '-p' + i">
+              <button type="button" x-show="!ssBuilt.includes(i)" @click="ssBuild(i)" :disabled="solved"
+                class="js-ss-pill px-3 h-11 rounded-full border-2 border-slate-300 dark:border-slate-600 bg-surface-subtle text-content-default font-semibold text-base hover:border-primary-400 transition-all active:scale-95"
+                x-text="pill"></button>
+            </template>
+            {# Vérifier on the pills' row: a long story keeps everything on screen #}
+            <button type="button" @click="check()" :disabled="solved || !ssBuilt.length"
+              class="ml-2 px-5 h-11 text-lg font-bold rounded-2xl bg-primary-500 text-white hover:bg-primary-600 shadow-md transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">Vérifier</button>
+          </div>
+        </div>
+      </template>
+
+      {# Before → change → after: tap a chip, then its box; + or − for the arrow #}
+      <template x-if="ssAsk.kind === 'diagram'">
+        <div class="space-y-4">
+          <div class="flex items-end justify-center gap-1 sm:gap-2">
+            <div class="text-center">
+              <div class="text-xs text-content-subtle mb-1" x-text="(ssAsk.labels || [])[0]"></div>
+              <button type="button" @click="ssTapSlot('start')" :disabled="solved" :aria-label="(ssAsk.labels || [])[0] + ' : ' + (ssAt('start') || 'case vide')"
+                class="js-ss-slot min-w-[4.5rem] h-12 px-2 rounded-lg border-2 text-lg font-extrabold transition-colors"
+                :class="ssAt('start') ? 'border-primary-500 bg-primary-100 dark:bg-primary-900/30 text-content-default' : ssPick !== null ? 'border-primary-400 bg-surface-subtle' : 'border-slate-300 dark:border-slate-600 bg-surface-subtle'"
+                x-text="ssAt('start')"></button>
+            </div>
+            <div class="flex flex-col items-center flex-1 max-w-[9rem] text-primary-600 dark:text-primary-400">
+              <div class="flex gap-1 mb-1">
+                <template x-for="sg in ['+', '−']" :key="sg">
+                  <button type="button" @click="ssSign = sg; ssHint = ''" :disabled="solved" :aria-label="sg === '+' ? 'On gagne : plus' : 'On perd : moins'"
+                    class="js-ss-sign w-11 h-9 rounded-lg border-2 text-lg font-extrabold transition-colors"
+                    :class="ssSign === sg ? 'border-primary-600 bg-primary-500 text-white' : 'border-slate-300 dark:border-slate-600 bg-surface-subtle text-content-default'"
+                    x-text="sg"></button>
+                </template>
+              </div>
+              <button type="button" @click="ssTapSlot('change')" :disabled="solved" :aria-label="'Le changement : ' + (ssAt('change') || 'case vide')"
+                class="js-ss-slot min-w-[4.5rem] h-12 px-2 rounded-lg border-2 text-lg font-extrabold transition-colors"
+                :class="ssAt('change') ? 'border-primary-500 bg-primary-100 dark:bg-primary-900/30 text-content-default' : ssPick !== null ? 'border-primary-400 bg-surface-subtle' : 'border-slate-300 dark:border-slate-600 bg-surface-subtle'"
+                x-text="(ssAt('change') && ssAt('change') !== '?' ? ssSign : '') + ssAt('change')"></button>
+              <svg viewBox="0 0 100 12" preserveAspectRatio="none" class="w-full h-3" aria-hidden="true"><line x1="0" y1="6" x2="90" y2="6" stroke="currentColor" stroke-width="2"/><path d="M89 1 L100 6 L89 11 Z" fill="currentColor"/></svg>
+            </div>
+            <div class="text-center">
+              <div class="text-xs text-content-subtle mb-1" x-text="(ssAsk.labels || [])[1]"></div>
+              <button type="button" @click="ssTapSlot('end')" :disabled="solved" :aria-label="(ssAsk.labels || [])[1] + ' : ' + (ssAt('end') || 'case vide')"
+                class="js-ss-slot min-w-[4.5rem] h-12 px-2 rounded-lg border-2 text-lg font-extrabold transition-colors"
+                :class="ssAt('end') ? 'border-primary-500 bg-primary-100 dark:bg-primary-900/30 text-content-default' : ssPick !== null ? 'border-primary-400 bg-surface-subtle' : 'border-slate-300 dark:border-slate-600 bg-surface-subtle'"
+                x-text="ssAt('end')"></button>
+            </div>
+          </div>
+          <div class="flex flex-wrap justify-center gap-2 min-h-[3rem]">
+            <template x-for="(chip, i) in ssChips" :key="'ssc' + i">
+              <button type="button" x-show="chip.at === null" @click="ssTapChip(i)"
+                class="js-ss-chip min-w-[3rem] px-3 h-12 rounded-xl border-2 text-lg font-extrabold transition-all active:scale-95"
+                :class="ssPick === i ? 'border-primary-600 bg-primary-500 text-white shadow-md' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-content-default hover:border-primary-400'"
+                x-text="chip.v"></button>
+            </template>
+          </div>
+          <div class="flex justify-center">
+            <button type="button" @click="check()" :disabled="solved || ssChips.some((c) => c.at === null) || !ssSign"
+              class="px-5 py-3 font-bold rounded-2xl bg-primary-500 text-white hover:bg-primary-600 shadow-md transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">Vérifier le schéma</button>
+          </div>
+        </div>
+      </template>
+
+      <template x-if="ssAsk.kind === 'number'">
+        <div class="flex items-center gap-3">
+          <input type="text" :inputmode="/,/.test(String(ssAsk.answer)) ? 'decimal' : 'numeric'" x-model="ssInput" @keydown.enter="check()" :disabled="solved"
+            placeholder="Ta réponse…" aria-label="Ta réponse"
+            class="js-ss-input flex-1 min-w-0 px-4 py-3 text-lg border-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 transition-colors bg-surface-subtle text-content-default border-slate-200 dark:border-slate-700" />
+          <span x-show="ssAsk.unit" class="text-base font-semibold text-content-subtle" x-text="ssAsk.unit"></span>
+          <button type="button" @click="check()" :disabled="solved || !String(ssInput).trim()"
+            class="px-6 py-3 text-lg font-bold rounded-xl bg-primary-500 text-white hover:bg-primary-600 shadow-md transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">
+            Vérifier
+          </button>
+        </div>
+      </template>
+    </div>
+  </template>
+</div>

@@ -2,7 +2,7 @@
 type: tile-select
 title: Les trapèzes
 generator: trouverFormes
-repeat: 2
+repeat: 1
 params:
   target: trapeze
   turn: some

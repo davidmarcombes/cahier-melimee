@@ -2,7 +2,7 @@
 type: number-check
 title: "Additionne les décimaux"
 generator: "additionDecimaux"
-repeat: 10
+repeat: 6
 params:
   decimals: 1
   max: 9

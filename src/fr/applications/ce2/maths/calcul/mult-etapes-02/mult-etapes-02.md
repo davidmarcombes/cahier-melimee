@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: multiplicationsEtapes
-repeat: 8
+repeat: 6
 params:
   power: 100
   aMin: 2

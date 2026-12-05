@@ -2,7 +2,7 @@
 type: number-check
 title: "Quel est ce nombre ?"
 generator: "decompositionCentaines"
-repeat: 10
+repeat: 6
 params:
   minHundreds: 1
   maxHundreds: 9

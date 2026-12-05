@@ -2,7 +2,7 @@
 type: tile-select
 title: Droites perpendiculaires
 generator: droitesPositions
-repeat: 3
+repeat: 2
 params:
   target: perpendiculaires
   outside: 0.4

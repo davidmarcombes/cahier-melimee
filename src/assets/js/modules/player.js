@@ -227,6 +227,20 @@ export function decimalBlocks({ a, b, op = '+' }) {
   };
 }
 
+// Blank cells of a fill-table, the area model's total last
+function ftCells(e) {
+  const cells = (e.table?.rows || []).flat().filter((c) => c.blank);
+  return e.table?.area ? [...cells, e.table.area.total] : cells;
+}
+
+// Area model (fill-table with table.area): column width and row height follow the parts
+// (min sizes keep a small part tappable), one tint per cell
+function areaStyle(area, ci, ri) {
+  const maxR = Math.max(...area.rows);
+  const h = Math.max(3.5, Math.min(7, (7 * area.rows[ri]) / maxR));
+  return `flex: ${area.cols[ci]} 1 0%; min-width: 4.75rem; min-height: ${h}rem;`;
+}
+
 export function fewestPieces(amount, coins) {
   let left = amount,
     n = 0;
@@ -240,6 +254,62 @@ export function fewestPieces(amount, coins) {
 let voiceAudio = null;
 const VOICE_SEGMENT_PAUSE_MS = 180;
 const VOICE_INSTRUCTION_PAUSE_MS = 500;
+
+// Fraction wall (« mur de fractions »): unit pieces 1/den laid in a track under a target bar n/d.
+// → { L, target, sum, pieces: [{ den, from, to }] (in L-ths of the whole), status: 'short' | 'exact' | 'over',
+//     kinds: number of different pieces }. Exact integer arithmetic on the lcm of every denominator.
+export function fractionWall(fw, placed) {
+  const gcd = (x, y) => (y ? gcd(y, x % y) : x);
+  const [n, d] = String(fw.target).split('/').map(Number);
+  const L = [d, ...(fw.pieces || []), ...placed].reduce((a, b) => (a * b) / gcd(a, b), 1);
+  let at = 0;
+  const pieces = placed.map((den) => {
+    const from = at;
+    at += L / den;
+    return { den, from, to: at };
+  });
+  const target = (n * L) / d;
+  return {
+    L,
+    target,
+    sum: at,
+    pieces,
+    status: at < target ? 'short' : at === target ? 'exact' : 'over',
+    kinds: new Set(placed).size,
+  };
+}
+// Is a fraction wall solved: exact, the pieces asked for (use: only those; kinds: that many different;
+// fewest: that many pieces at most), and the « n/d = ?/D » numerator when asked
+export function fractionWallOk(fw, placed, input) {
+  const w = fractionWall(fw, placed);
+  if (w.status !== 'exact') return false;
+  if (fw.use && placed.some((den) => !fw.use.includes(den))) return false;
+  if (fw.kinds && w.kinds !== fw.kinds) return false;
+  if (fw.fewest && placed.length > fw.fewest) return false;
+  if (fw.askDen) {
+    const [n, d] = String(fw.target).split('/').map(Number);
+    return String(input).trim() === String((n * fw.askDen) / d);
+  }
+  return true;
+}
+
+// Probability tree (prob-tree). fill: every blank holds an outcome, stage 1 holds each outcome of the
+// first step once and every branch each outcome of the second step once (any order); pick: the leaves
+// tapped are exactly the issues that fit the event.
+export function probTreeOk(pt, fill, sel) {
+  if (pt.mode === 'pick') {
+    const want = [...(pt.answers || [])].sort((a, b) => a - b).join();
+    return [...sel].sort((a, b) => a - b).join() === want;
+  }
+  const label = (n) => (n.o === null ? fill[n.k] : n.o);
+  const nodes = pt.view.nodes;
+  if (nodes.some((n) => label(n) === undefined)) return false;
+  const set = (xs) => [...xs].map(String).sort().join('|');
+  const [o1, o2] = pt.palette.map((p) => set(p.map((x) => x.o)));
+  const s1 = nodes.filter((n) => n.stage === 1);
+  if (set(s1.map(label)) !== o1) return false;
+  return s1.every((p) => set(nodes.filter((n) => n.parent === p.k).map(label)) === o2);
+}
 
 export function seriesPlayer(exercises, seriesId) {
   const player = {
@@ -293,6 +363,7 @@ export function seriesPlayer(exercises, seriesId) {
     stripPlacements: [],
     stripSelected: null,
     stripErrors: [],
+    stripHint: '', // number-strip invent: what breaks the pattern
     tableInputs: [],
     tableErrors: [],
     checkSelected: [],
@@ -307,6 +378,12 @@ export function seriesPlayer(exercises, seriesId) {
     clickBlockErrors: [],
     paintCells: [],
     paintDragging: false,
+    fwPlaced: [], // fraction-wall: denominators of the pieces laid, in order
+    fwInput: '', // fraction-wall: the numerator of « n/d = ?/D »
+    ptFill: {}, // prob-tree (fill): node → outcome chosen for a blank
+    ptActive: null, // prob-tree (fill): the blank being filled
+    ptSel: [], // prob-tree (pick): leaves tapped
+    ptErrors: [], // prob-tree: nodes shown wrong after Vérifier
     paintDragValue: true,
     huntClicked: [],
     huntNext: 1,
@@ -394,6 +471,20 @@ export function seriesPlayer(exercises, seriesId) {
     dgBest: null, // dice-game: best score on this exercise (lowest)
     dgNope: 0, // dice-game: « je ne peux plus » refused this roll (the hint grows)
     dgHint: '', // dice-game: why the last action was refused
+    ssStage: 0, // story-steps: the stage on screen
+    ssDone: [], // story-steps: what the pupil found at the earlier stages (shown as a trace)
+    ssWrong: null, // story-steps: the choice just refused (flashes red)
+    ssInput: '', // story-steps: the number typed at a number stage
+    ssBuilt: [], // story-steps build: the pills tapped, in order (indices into ask.pills)
+    trapHint: '', // a typed answer the exercise expected as a key-word trap (`traps`): why it is wrong
+    ssChips: [], // story-steps diagram: [{ v, at: slot key or null }]
+    ssPick: null, // story-steps diagram: the chip picked
+    ssSign: '', // story-steps diagram: + or − chosen for the arrow
+    ssHint: '', // story-steps diagram: what is wrong in the diagram
+    ssSel: [], // story-steps multi: the choices picked; order: the cards tapped, in order
+    rcDone: [], // report-cotes: per figure, the sides carried onto its line (in the order tapped)
+    rcInput: '', // report-cotes mesurer: the perimeter typed
+    rcHint: '', // report-cotes: why the last answer was refused
     bmChips: [], // bar-model build: [{ v, at }] — at: the box holding the chip, null in the tray
     bmPick: null, // bar-model build: chip picked, waiting for its box
     bmBuilt: false, // bar-model build: the model is right, the answer can be typed
@@ -491,6 +582,89 @@ export function seriesPlayer(exercises, seriesId) {
       if (this.cur.type !== 'fraction' || !this.cur.fraction) return [];
       // Global from svg.js
       return typeof fractionShapesSvg !== 'undefined' ? fractionShapesSvg(this.cur.fraction) : [];
+    },
+
+    /* Fraction wall: lay a piece (tap in the tray), take one back (tap it in the track) */
+    get fwView() {
+      return this.cur.type === 'fraction-wall' && this.cur.fw ? fractionWall(this.cur.fw, this.fwPlaced) : null;
+    },
+    // one colour per kind of piece, as on a classroom fraction wall
+    fwColour(den) {
+      return (
+        {
+          2: '#f87171',
+          3: '#fb923c',
+          4: '#facc15',
+          5: '#a3e635',
+          6: '#4ade80',
+          8: '#22d3ee',
+          10: '#60a5fa',
+          12: '#c084fc',
+        }[den] || '#cbd5e1'
+      );
+    },
+    // never past the whole bar: an overflow shows in red within it
+    fwAdd(den) {
+      if (this.solved || !this.fwView) return;
+      const { sum, L } = this.fwView;
+      if (sum + L / den > L) return;
+      this.fwPlaced = [...this.fwPlaced, den];
+    },
+    fwRemove(i) {
+      if (this.solved) return;
+      this.fwPlaced = this.fwPlaced.filter((_, k) => k !== i);
+    },
+
+    /* Probability tree: fill — tap a « ? » then an outcome in the palette; pick — tap the issues */
+    get ptBlanks() {
+      return this.cur.type === 'prob-tree' && this.cur.pt ? this.cur.pt.view.nodes.filter((n) => n.o === null) : [];
+    },
+    get ptLeaves() {
+      return this.cur.type === 'prob-tree' && this.cur.pt
+        ? this.cur.pt.view.nodes.filter((n) => n.stage === 2 && n.o !== undefined)
+        : [];
+    },
+    ptBox(n, wide) {
+      if (!this.cur.pt || !this.cur.pt.view) return '';
+      const { w, h, r, row } = this.cur.pt.view;
+      if (wide) {
+        const x0 = n.x - r - 6;
+        return `left:${(x0 / w) * 100}%;top:${((n.y - row / 2 + 2) / h) * 100}%;width:${((w - 4 - x0) / w) * 100}%;height:${((row - 4) / h) * 100}%`;
+      }
+      return `left:${((n.x - r - 3) / w) * 100}%;top:${((n.y - r - 3) / h) * 100}%;width:${((2 * r + 6) / w) * 100}%;height:${((2 * r + 6) / h) * 100}%`;
+    },
+    ptGlyph(n) {
+      // guarded: the overlays of the previous exercise may be evaluated once more after a change
+      const o = this.ptFill[n.k];
+      const pal = this.cur.pt && this.cur.pt.palette && this.cur.pt.palette[n.stage - 1];
+      if (o === undefined || !pal) return '';
+      const p = pal.find((x) => x.o === o);
+      return p ? p.html : '';
+    },
+    ptTap(k) {
+      if (this.solved) return;
+      this.ptErrors = [];
+      if (this.cur.pt.mode === 'pick')
+        this.ptSel = this.ptSel.includes(k) ? this.ptSel.filter((x) => x !== k) : [...this.ptSel, k];
+      else this.ptActive = this.ptActive === k ? null : k;
+    },
+    ptChoose(o) {
+      if (this.solved || this.ptActive === null) return;
+      this.ptFill = { ...this.ptFill, [this.ptActive]: o };
+      // on to the next empty blank
+      const next = this.ptBlanks.find((n) => this.ptFill[n.k] === undefined);
+      this.ptActive = next ? next.k : null;
+    },
+    get ptPalette() {
+      if (this.ptActive === null || !this.cur.pt || !this.cur.pt.palette) return [];
+      const n = this.cur.pt.view.nodes.find((x) => x.k === this.ptActive);
+      return (n && this.cur.pt.palette[n.stage - 1]) || [];
+    },
+    get ptReady() {
+      if (this.cur.type !== 'prob-tree' || !this.cur.pt) return false;
+      return this.cur.pt.mode === 'pick'
+        ? this.ptSel.length > 0
+        : this.ptBlanks.every((n) => this.ptFill[n.k] !== undefined);
     },
 
     /* Fraction Paint touch-drag handler */
@@ -730,6 +904,7 @@ export function seriesPlayer(exercises, seriesId) {
       this.stripPlacements = _e.stripAnswers ? Array(_e.stripAnswers.length).fill(null) : [];
       this.stripSelected = null;
       this.stripErrors = [];
+      this.stripHint = '';
 
       if (_e.selectStatements) this.selectAnswers = new Array(_e.selectStatements.length).fill('');
       else this.selectAnswers = [];
@@ -755,6 +930,15 @@ export function seriesPlayer(exercises, seriesId) {
       this.clickBlockErrors = [];
 
       this.paintCells = _e.type === 'fraction-paint' && _e.denominator ? Array(_e.denominator).fill(false) : [];
+      this.fwPlaced = [];
+      this.fwInput = '';
+      this.ptFill = {};
+      this.ptSel = [];
+      this.ptErrors = [];
+      this.ptActive =
+        _e.type === 'prob-tree' && _e.pt && _e.pt.mode === 'fill'
+          ? ((_e.pt.view.nodes.find((n) => n.o === null) || {}).k ?? null)
+          : null;
       this.paintDragging = false;
 
       if (_e.bc) {
@@ -779,6 +963,7 @@ export function seriesPlayer(exercises, seriesId) {
 
       this.userInput = '';
       this.showError = false;
+      this.trapHint = '';
       this.nlVal = null;
       this.nlHint = '';
       this.cgInputs = ['', ''];
@@ -876,6 +1061,7 @@ export function seriesPlayer(exercises, seriesId) {
       this.pxMode = 1;
       this._pxStroke = null;
       this.pxHint = '';
+      if (this.mxReset) this.mxReset(_e); // manipulations.js (glisse-nombre, partage, array-grid, balance, prop-table)
       // decimal-blocks: subtraction starts from a's pieces (take b away), addition from an empty row
       this.dbkCounts = _e.dbk
         ? _e.dbk.op === '-'
@@ -889,6 +1075,14 @@ export function seriesPlayer(exercises, seriesId) {
       this.tfHint = '';
       this.dgBest = null;
       this.dgReset(_e);
+      this.ssStage = 0;
+      this.ssDone = [];
+      this.ssWrong = null;
+      this.ssInput = '';
+      this._ssEnter(_e);
+      this.rcDone = _e.rc ? _e.rc.figs.map(() => []) : [];
+      this.rcInput = '';
+      this.rcHint = '';
       this.bmPick = null;
       this.bmBuilt = !_e.bmBuild;
       this.bmHint = '';
@@ -1216,6 +1410,28 @@ export function seriesPlayer(exercises, seriesId) {
 
     // bands: one colour per jump (no arrows) — the band along the line and its field's border,
     // as in the « durée du film » pictures
+    ftAreaStyle(ci, ri) {
+      return areaStyle(this.cur.table.area, ci, ri);
+    },
+
+    ftAreaColor(ci, ri) {
+      const n = this.cur.table.area.cols.length;
+      return [
+        'bg-sky-100 dark:bg-sky-900/40 border-sky-300 dark:border-sky-700',
+        'bg-amber-100 dark:bg-amber-900/40 border-amber-300 dark:border-amber-700',
+        'bg-pink-100 dark:bg-pink-900/40 border-pink-300 dark:border-pink-700',
+        'bg-emerald-100 dark:bg-emerald-900/40 border-emerald-300 dark:border-emerald-700',
+      ][(ri * n + ci) % 4];
+    },
+
+    // « 70 + 35 » from what the pupil typed in the parts, « … » for an empty one
+    get ftAreaSum() {
+      return ftCells(this.cur)
+        .slice(0, -1)
+        .map((c) => (this.tableInputs[c.idx] || '').trim() || '…')
+        .join(' + ');
+    },
+
     jlColor(j, part) {
       const c = [
         ['bg-sky-300 dark:bg-sky-600', 'border-sky-400'],
@@ -2591,6 +2807,10 @@ export function seriesPlayer(exercises, seriesId) {
         return ok ? this._markSolvedAndAdvance() : this._flashError();
       }
 
+      if (_e.type === 'story-steps' && _e.ss) return this.ssCheck();
+      if (_e.type === 'report-cotes' && _e.rc) return this.rcCheck();
+      if (this.mxCheck && this.mxCheck(_e)) return;
+
       if (_e.type === 'jump-line' && _e.jl) {
         const { fields } = jumpLine(_e.jl);
         if (this.jlInputs.some((v) => !String(v).trim())) return this._flashError();
@@ -2889,6 +3109,28 @@ export function seriesPlayer(exercises, seriesId) {
         return;
       }
 
+      if (_e.type === 'fraction-wall') {
+        if (fractionWallOk(_e.fw, this.fwPlaced, this.fwInput)) this._markSolvedAndAdvance();
+        else this._flashError();
+        return;
+      }
+
+      if (_e.type === 'prob-tree') {
+        if (probTreeOk(_e.pt, this.ptFill, this.ptSel)) return this._markSolvedAndAdvance();
+        const pt = _e.pt;
+        // what to show in red: picked leaves that do not fit; in a branch, the blanks repeating an outcome
+        if (pt.mode === 'pick') this.ptErrors = this.ptSel.filter((k) => !(pt.answers || []).includes(k));
+        else {
+          const label = (n) => (n.o === null ? this.ptFill[n.k] : n.o);
+          this.ptErrors = pt.view.nodes
+            .filter((n) => n.o === null)
+            .filter((n) => pt.view.nodes.some((m) => m.k !== n.k && m.parent === n.parent && label(m) === label(n)))
+            .map((n) => n.k);
+        }
+        this._flashError();
+        return;
+      }
+
       if (_e.type === 'fraction-paint') {
         const count = this.paintCells.filter(Boolean).length;
         if (count === _e.numerator) this._markSolvedAndAdvance();
@@ -2918,14 +3160,9 @@ export function seriesPlayer(exercises, seriesId) {
           this._flashError();
           return;
         }
-        const errors = [];
-        (_e.table?.rows || []).forEach((row) =>
-          row.forEach((cell) => {
-            if (cell.blank) {
-              if (normalizeAnswer(this.tableInputs[cell.idx]) !== normalizeAnswer(cell.answer)) errors.push(cell.idx);
-            }
-          })
-        );
+        const errors = ftCells(_e)
+          .filter((cell) => normalizeAnswer(this.tableInputs[cell.idx]) !== normalizeAnswer(cell.answer))
+          .map((cell) => cell.idx);
         if (errors.length === 0) {
           this.tableErrors = [];
           this._markSolvedAndAdvance();
@@ -2961,9 +3198,11 @@ export function seriesPlayer(exercises, seriesId) {
           return;
         }
         const expected = _e.stripAnswers || [];
-        const errors = this.stripPlacements
-          .map((choice, index) => (choice === expected[index] ? -1 : index))
-          .filter((index) => index !== -1);
+        const errors = _e.stripInvent
+          ? this._stripInventErrors(_e)
+          : this.stripPlacements
+              .map((choice, index) => (choice === expected[index] ? -1 : index))
+              .filter((index) => index !== -1);
         if (errors.length === 0) {
           this.stripErrors = [];
           this._markSolvedAndAdvance();
@@ -3650,8 +3889,15 @@ export function seriesPlayer(exercises, seriesId) {
 
       if (!this.userInput.trim()) return;
       const u = normalizeAnswer(this.userInput);
-      if ((_e.answers || []).some((a) => normalizeAnswer(a) === u)) this._markSolvedAndAdvance();
-      else this._flashError();
+      if ((_e.answers || []).some((a) => normalizeAnswer(a) === u)) return this._markSolvedAndAdvance();
+      this.trapHint = this._trapFor(_e.traps, this.userInput);
+      this._flashError();
+    },
+
+    // The hint of the key-word trap the pupil typed (`traps: [{ answer, hint }]`), or ''
+    _trapFor(traps, typed) {
+      const u = normalizeAnswer(typed);
+      return ((traps || []).find((t) => normalizeAnswer(t.answer) === u) || {}).hint || '';
     },
 
     _mazeRuleCheck(rule, param) {
@@ -3887,6 +4133,12 @@ export function seriesPlayer(exercises, seriesId) {
 
     // Width of a string in « symbols » (an emoji with its variation selector or skin tone counts once,
     // a plain space about a third) — sizes a maternelle picture row so it fits on one line
+    // A row of pictures only (a figure pattern): no digits or letters — it stays on one line and shrinks to fit
+    isPictoRow(s) {
+      const str = String(s || '');
+      return /\p{Extended_Pictographic}/u.test(str) && !/[\p{L}\p{N}]/u.test(str);
+    },
+
     symbolCount(s) {
       const str = String(s || '');
       const all = Intl.Segmenter ? [...new Intl.Segmenter().segment(str)].map((g) => g.segment) : [...str];
@@ -3983,7 +4235,7 @@ export function seriesPlayer(exercises, seriesId) {
       const eq = (v, a) => normalizeAnswer(v ?? '') === normalizeAnswer(String(a));
       switch (_e.type) {
         case 'fill-table': {
-          const cell = (_e.table?.rows || []).flat().find((c) => c.blank && c.idx === key);
+          const cell = ftCells(_e).find((c) => c.idx === key);
           return cell ? eq(this.tableInputs[key], cell.answer) : undefined;
         }
         case 'sequence':
@@ -4268,6 +4520,292 @@ export function seriesPlayer(exercises, seriesId) {
       return this._flashError();
     },
 
+    // story-steps: the stage asked, and passing it (the next stage, or solved after the last)
+    get ssAsk() {
+      return this.cur.ss?.stages?.[this.ssStage]?.ask || {};
+    },
+    _ssPass(said) {
+      const stages = this.cur.ss.stages;
+      const ask = stages[this.ssStage].ask;
+      this.ssDone = [...this.ssDone, ask.done ? ask.done.replace('{}', said) : said];
+      this.ssWrong = null;
+      this.ssInput = '';
+      this.trapHint = '';
+      if (this.ssStage + 1 >= stages.length) return this._markSolvedAndAdvance();
+      this.ssStage++;
+      this._ssEnter();
+      this._kidFeedback(true);
+    },
+    // A diagram stage starts with its chips in the tray, no sign
+    _ssEnter(e = this.cur) {
+      const ask = e?.ss?.stages?.[this.ssStage]?.ask;
+      this.ssChips = ask?.kind === 'diagram' ? ask.chips.map((v) => ({ v: String(v), at: null })) : [];
+      this.ssPick = null;
+      this.ssSign = '';
+      this.ssHint = '';
+      this.ssSel = [];
+      this.ssBuilt = [];
+    },
+    // build: a pill from the tray goes at the end of the sentence; a pill of the sentence goes back
+    ssBuild(i) {
+      if (this.solved || this.ssBuilt.includes(i)) return;
+      this.ssHint = '';
+      this.ssBuilt = [...this.ssBuilt, i];
+    },
+    ssUnbuild(k) {
+      if (this.solved) return;
+      this.ssHint = '';
+      this.ssBuilt = this.ssBuilt.filter((_, j) => j !== k);
+    },
+    // the pills put together (« que Emma » → « qu’Emma »), as generators/lecture.js joinPills
+    get ssBuiltText() {
+      const a = this.ssAsk;
+      return this.ssBuilt
+        .map((i) => a.pills[i])
+        .join(' ')
+        .replace(/\bque ([AEIOUÉÈÊÎÔÛŒHaeiouéèêîôûœh])/g, 'qu’$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+    },
+    _ssCheckBuild() {
+      const a = this.ssAsk;
+      const t = this.ssBuiltText;
+      if ((a.answers || []).includes(t)) return this._ssPass(t + (a.end || ''));
+      this.trapHint = this._trapFor(a.traps, t); // « 22 × 7 − 114 ÷ 5 »: the brackets left out
+      this.ssHint = a.hint || 'Relis ta phrase : est-ce qu’elle dit vrai ?';
+      return this._flashError();
+    },
+    // multi: tap to pick / unpick; order: tap the cards in order (a tapped card leaves the order, with the ones after it)
+    ssToggle(i) {
+      if (this.solved) return;
+      this.ssHint = '';
+      const at = this.ssSel.indexOf(i);
+      if (this.ssAsk.kind === 'order') this.ssSel = at >= 0 ? this.ssSel.slice(0, at) : [...this.ssSel, i];
+      else this.ssSel = at >= 0 ? this.ssSel.filter((x) => x !== i) : [...this.ssSel, i];
+    },
+    _ssCheckPicks() {
+      const a = this.ssAsk;
+      const want = a.answer.map(Number);
+      const said = this.ssSel.map((i) => a.choices[i]);
+      if (a.kind === 'order') {
+        if (this.ssSel.length === want.length && this.ssSel.every((x, k) => x === want[k]))
+          return this._ssPass(said.map((c, k) => `${k + 1}. ${c}`).join(' · '));
+        this.ssHint = a.hint || 'Relis l’histoire : qu’est-ce qui se passe en premier ?';
+        this.ssSel = [];
+        return this._flashError();
+      }
+      const extra = this.ssSel.filter((x) => !want.includes(x));
+      const missing = want.filter((x) => !this.ssSel.includes(x));
+      if (!extra.length && !missing.length) return this._ssPass(said.join(' · '));
+      this.ssHint = extra.length ? a.hintExtra || 'Une de tes réponses ne va pas.' : a.hintMissing || 'Il en manque.';
+      return this._flashError();
+    },
+    ssTapChip(i) {
+      if (this.solved) return;
+      this.ssHint = '';
+      this.ssPick = this.ssPick === i ? null : i;
+    },
+    // A box: puts the picked chip in it (its chip goes back to the tray), or sends its chip back
+    ssTapSlot(key) {
+      if (this.solved) return;
+      this.ssHint = '';
+      const here = this.ssChips.findIndex((c) => c.at === key);
+      if (this.ssPick !== null) {
+        if (here >= 0) this.ssChips[here].at = null;
+        this.ssChips[this.ssPick].at = key;
+        this.ssPick = null;
+      } else if (here >= 0) this.ssChips[here].at = null;
+    },
+    ssAt(key) {
+      const c = this.ssChips.find((c) => c.at === key);
+      return c ? c.v : '';
+    },
+    _ssCheckDiagram() {
+      const a = this.ssAsk;
+      const keys = ['start', 'change', 'end'];
+      const n = (v) => normalizeAnswer(String(v));
+      if (keys.some((k) => !this.ssAt(k)) || !this.ssSign) {
+        this.ssHint = 'Place un nombre ou le ? dans chaque case, et choisis + ou − pour la flèche.';
+        return this._flashError();
+      }
+      const ok = (k) => n(this.ssAt(k)) === n(a.slots[k]);
+      if (keys.every(ok) && this.ssSign === a.sign) return this._ssPass(a.done || '');
+      const q = keys.find((k) => a.slots[k] === '?');
+      if (!ok(q)) this.ssHint = 'Le ? va dans la case de ce que l’on cherche : le début, le changement ou la fin ?';
+      else if (!ok('change')) this.ssHint = 'Sur la flèche, on écrit ce qui change.';
+      else if (!keys.every(ok)) this.ssHint = 'Au début, c’est avant le changement ; à la fin, c’est après.';
+      else this.ssHint = 'La flèche : est-ce qu’on gagne (+) ou qu’on perd (−) ?';
+      return this._flashError();
+    },
+    ssTap(i) {
+      if (this.solved || this.ssAsk.kind !== 'choice') return;
+      if (i === this.ssAsk.answer) return this._ssPass(this.ssAsk.choices[i]);
+      this.ssWrong = i;
+      this._flashError(() => {
+        this.ssWrong = null;
+      });
+    },
+    ssCheck() {
+      if (this.solved) return;
+      if (this.ssAsk.kind === 'diagram') return this._ssCheckDiagram();
+      if (this.ssAsk.kind === 'multi' || this.ssAsk.kind === 'order') return this._ssCheckPicks();
+      if (this.ssAsk.kind === 'build') return this._ssCheckBuild();
+      if (this.ssAsk.kind !== 'number' || !String(this.ssInput).trim()) return;
+      if (normalizeAnswer(this.ssInput) === normalizeAnswer(this.ssAsk.answer))
+        return this._ssPass(this.ssInput.trim());
+      this.trapHint = this._trapFor(this.ssAsk.traps, this.ssInput);
+      this._flashError();
+    },
+
+    // number-strip invent: the pupil's own pictures must follow the rhythm (« ABB »: the same letter, the same
+    // picture; two letters, two pictures) or, « libre », make a motif of 2 to 4 pictures (at least two
+    // different) that repeats. → the blank indices that break it (all of them when there is no motif)
+    _stripInventErrors(e) {
+      let b = 0;
+      const row = e.stripCells.map((cell) => {
+        if (cell !== null) return { v: cell, blank: -1 };
+        const k = b++;
+        return { v: e.stripChoices[this.stripPlacements[k]], blank: k };
+      });
+      const blanks = (idx) => [...new Set(idx.map((i) => row[i].blank).filter((k) => k >= 0))];
+      const rule = String(e.stripInvent);
+      if (rule !== 'libre') {
+        const p = rule.length;
+        const pic = {};
+        const bad = [];
+        row.forEach((c, i) => {
+          const L = rule[i % p];
+          if (!(L in pic)) {
+            if (Object.values(pic).includes(c.v)) bad.push(i);
+            else pic[L] = c.v;
+          } else if (pic[L] !== c.v) bad.push(i);
+        });
+        this.stripHint = bad.length
+          ? 'Suis le rythme : même lettre, même dessin ; lettres différentes, dessins différents.'
+          : '';
+        return blanks(bad);
+      }
+      let best = null;
+      for (let p = 2; p <= 4 && 2 * p <= row.length; p++) {
+        const bad = row.map((c, i) => (i >= p && c.v !== row[i % p].v ? i : -1)).filter((i) => i >= 0);
+        const kinds = new Set(row.slice(0, p).map((c) => c.v)).size;
+        if (kinds < 2) continue;
+        if (!best || bad.length < best.length) best = bad;
+      }
+      if (!best) {
+        this.stripHint = 'Utilise au moins deux dessins différents dans ton motif.';
+        return blanks(row.map((_, i) => i));
+      }
+      this.stripHint = best.length ? 'Ton motif doit se répéter tout pareil jusqu’au bout.' : '';
+      return blanks(best);
+    },
+    // report-cotes: a side carried onto its figure's line (once); the drawing is rebuilt from rcDone
+    rcSide(f, s) {
+      if (this.solved || !this.cur.rc || !this.rcDone[f] || this.rcDone[f].includes(s)) return;
+      this.rcDone = this.rcDone.map((d, i) => (i === f ? [...d, s] : d));
+      this.rcHint = '';
+    },
+    rcTap(event) {
+      const el = event.target.closest && event.target.closest('[data-side]');
+      if (!el) return;
+      const [f, s] = el.dataset.side.split('-').map(Number);
+      this.rcSide(f, s);
+    },
+    rcReset() {
+      if (this.solved || !this.cur.rc) return;
+      this.rcDone = this.cur.rc.figs.map(() => []);
+      this.rcHint = '';
+    },
+    get rcAllDone() {
+      const rc = this.cur.rc;
+      return Boolean(rc) && rc.figs.every((f, i) => (this.rcDone[i] || []).length === f.pts.length);
+    },
+    rcChoose(k) {
+      if (this.solved || !this.rcAllDone) return;
+      if (k === this.cur.rc.answer) return this._markSolvedAndAdvance();
+      this.rcHint = 'Compare les deux lignes : laquelle va le plus loin ?';
+      this._flashError();
+    },
+    rcCheck() {
+      if (this.solved || !this.cur.rc) return;
+      if (!this.rcAllDone) {
+        this.rcHint = 'Reporte d’abord tous les côtés sur la ligne.';
+        return this._flashError();
+      }
+      if (normalizeAnswer(this.rcInput) === normalizeAnswer(String(this.cur.rc.answer)))
+        return this._markSolvedAndAdvance();
+      this.rcHint = 'Lis la règle au bout de la ligne : le 0 est au début.';
+      this._flashError();
+    },
+    // The figures (sides to tap: a wide transparent stroke carries data-side="figure-side"), then one line
+    // per figure with its sides end to end (a small compass arc at each join), then (mesurer, once every side
+    // is carried) a ruler in cm under the line
+    get rcSvg() {
+      const rc = this.cur.rc;
+      if (!rc) return '';
+      const W = 320;
+      const k = rc.k;
+      const n = rc.figs.length;
+      const col = ['var(--p)', 'var(--a)'];
+      const F = 'font-family="system-ui,sans-serif" font-weight="700"';
+      const top = rc.figs.some((f) => f.name) ? 20 : 8;
+      const figH = Math.max(...rc.figs.map((f) => Math.max(...f.pts.map((p) => p[1])))) * k;
+      let out = '';
+      const pos = rc.figs.map((f, i) => {
+        const fw = Math.max(...f.pts.map((p) => p[0])) * k;
+        const ox = (W / n) * i + (W / n - fw) / 2;
+        return f.pts.map((p) => [ox + p[0] * k, top + p[1] * k]);
+      });
+      rc.figs.forEach((f, i) => {
+        const P = pos[i];
+        const done = this.rcDone[i] || [];
+        out += `<polygon points="${P.map((p) => p.join(',')).join(' ')}" fill="${col[i]}" fill-opacity="0.12"/>`;
+        if (f.name) {
+          const xs = P.map((p) => p[0]);
+          out += `<text x="${(Math.min(...xs) + Math.max(...xs)) / 2}" y="13" text-anchor="middle" font-size="13" fill="${col[i]}" ${F}>${f.name}</text>`;
+        }
+        P.forEach((p, s) => {
+          const q = P[(s + 1) % P.length];
+          const on = done.includes(s);
+          out += `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${on ? col[i] : 'var(--ct)'}" stroke-width="${on ? 4 : 2.5}" stroke-linecap="round"/>`;
+          if (!on)
+            out += `<line data-side="${i}-${s}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="transparent" stroke-width="14" stroke-linecap="round" style="cursor:pointer;pointer-events:stroke"/>`;
+        });
+      });
+      const x0 = 22;
+      let y = top + figH + 24;
+      rc.figs.forEach((f, i) => {
+        const P = pos[i];
+        out += `<text x="4" y="${y + 5}" font-size="13" fill="${col[i]}" ${F}>${f.name || '→'}</text>`;
+        out += `<line x1="${x0}" y1="${y}" x2="${W - 4}" y2="${y}" stroke="var(--cs)" stroke-opacity="0.4" stroke-dasharray="3,3"/>`;
+        out += `<line x1="${x0}" y1="${y - 6}" x2="${x0}" y2="${y + 6}" stroke="var(--cs)" stroke-width="1.5"/>`;
+        let x = x0;
+        for (const s of this.rcDone[i] || []) {
+          const p = P[s];
+          const q = P[(s + 1) % P.length];
+          const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          out += `<line x1="${x}" y1="${y}" x2="${x + d}" y2="${y}" stroke="${col[i]}" stroke-width="4"/>`;
+          x += d;
+          out += `<path d="M${x - 5},${y - 7} A9,9 0 0 1 ${x - 5},${y + 7}" fill="none" stroke="var(--cs)" stroke-width="1.2"/>`;
+        }
+        y += 26;
+      });
+      if (rc.mode === 'mesurer' && this.rcAllDone) {
+        const units = Math.floor((W - 10 - x0) / k);
+        const ry = y - 16;
+        out += `<rect x="${x0 - 6}" y="${ry}" width="${units * k + 12}" height="26" rx="3" fill="#fde68a" fill-opacity="0.6" stroke="var(--cs)" stroke-width="1"/>`;
+        for (let u = 0; u <= units; u++) {
+          const x = x0 + u * k;
+          out += `<line x1="${x}" y1="${ry}" x2="${x}" y2="${ry + (u % 2 ? 6 : 9)}" stroke="var(--ct)" stroke-width="1"/>`;
+          if (u % 2 === 0)
+            out += `<text x="${x}" y="${ry + 21}" text-anchor="middle" font-size="10" fill="var(--ct)" ${F}>${u}</text>`;
+        }
+        out += `<text x="4" y="${ry + 21}" font-size="11" fill="var(--cs)" ${F}>cm</text>`;
+        y += 16;
+      }
+      return `<svg viewBox="0 0 ${W} ${y - 8}" width="100%" class="block mx-auto max-h-[17rem]" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Les figures et la ligne où l’on reporte leurs côtés">${out}</svg>`;
+    },
+
     mcqTap(i) {
       if (this.solved) return;
       if (i === this.cur.mcqAnswer) {
@@ -4349,6 +4887,7 @@ export function seriesPlayer(exercises, seriesId) {
       if (!this.solved && !this.sortPicked.includes(idx)) this.sortPicked.push(idx);
     },
     stripDiceSlots(value) {
+      if (this.cur.stripReuse) return null; // pattern strips (stamps): one big symbol per cell, never a dice layout
       const symbols = String(value || '')
         .trim()
         .split(/\s+/);
@@ -4381,8 +4920,9 @@ export function seriesPlayer(exercises, seriesId) {
     stripBlankIndex(cellIndex) {
       return (this.cur.stripCells || []).slice(0, cellIndex).filter((cell) => cell === null).length;
     },
+    // stripReuse: a tile is a stamp — it stays available and stays picked after each placement (copy a pattern)
     stripChoose(choiceIndex) {
-      if (this.solved || this.stripPlacements.includes(choiceIndex)) return;
+      if (this.solved || (!this.cur.stripReuse && this.stripPlacements.includes(choiceIndex))) return;
       this.stripSelected = this.stripSelected === choiceIndex ? null : choiceIndex;
       this.stripErrors = [];
     },
@@ -4395,7 +4935,7 @@ export function seriesPlayer(exercises, seriesId) {
         placements[blankIndex] = this.stripSelected;
       }
       this.stripPlacements = placements;
-      this.stripSelected = null;
+      if (!this.cur.stripReuse) this.stripSelected = null;
       this.stripErrors = [];
       if (this.stripPlacements.every((choice) => choice !== null)) this.check();
     },
@@ -4602,7 +5142,9 @@ export function seriesPlayer(exercises, seriesId) {
       };
     },
   };
-  // Optional parts, loaded by the pages that use them (grid-board draw: assets/js/grid-draw.js)
+  // Optional parts, loaded by the pages that use them (grid-board draw: assets/js/grid-draw.js; manipulations:
+  // assets/js/manipulations.js)
   if (globalThis.GridDraw) Object.defineProperties(player, Object.getOwnPropertyDescriptors(globalThis.GridDraw));
+  if (globalThis.Manips) Object.defineProperties(player, Object.getOwnPropertyDescriptors(globalThis.Manips));
   return player;
 }

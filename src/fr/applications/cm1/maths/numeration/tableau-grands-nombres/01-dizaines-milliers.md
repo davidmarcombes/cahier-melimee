@@ -1,7 +1,7 @@
 ---
 type: fill-table
 generator: decompoTableau
-repeat: 5
+repeat: 3
 params:
   digits: 5
   allowZeroDigit: true

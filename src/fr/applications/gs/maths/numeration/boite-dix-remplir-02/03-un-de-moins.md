@@ -3,7 +3,7 @@ type: ten-frame
 title: "Un de moins"
 say: "Enlève un jeton."
 generator: boiteDixRemplir
-repeat: 3
+repeat: 2
 params:
   ask: moins
   min: 2

@@ -2,7 +2,7 @@
 type: number-check
 title: "Arrondis à l’unité."
 generator: arrondirDecimal
-repeat: 8
+repeat: 6
 params:
   mode: mix
   maxDec: 3

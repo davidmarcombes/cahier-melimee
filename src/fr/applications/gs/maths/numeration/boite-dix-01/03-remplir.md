@@ -8,5 +8,5 @@ params:
   ask: manque
   min: 6
   max: 9
-repeat: 4
+repeat: 2
 ---

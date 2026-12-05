@@ -1,7 +1,7 @@
 ---
 type: mcq
 title: "Quelle figure vient ensuite ?"
-operation: "⭐ ⭐ 🌙 🌙 ⭐ ⭐ ___"
+operation: "⭐ ⭐ 🌙 🌙 ⭐ ⭐ ?"
 choices: ["⭐", "🌙", "☀️", "💧"]
 answer: "🌙"
 compact: true

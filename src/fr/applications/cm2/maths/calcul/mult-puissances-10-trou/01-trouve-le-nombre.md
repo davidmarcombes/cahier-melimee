@@ -2,7 +2,7 @@
 type: number-check
 title: "Trouve le nombre de départ."
 generator: multDivTrou
-repeat: 8
+repeat: 2
 params:
   powers: [10, 100, 1000, 10000]
   minDec: 1

@@ -2,7 +2,7 @@
 type: number-check
 title: "Additionne les fruits"
 generator: comptageFruits
-repeat: 10
+repeat: 6
 params:
   mode: number
   countMin: 2

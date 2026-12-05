@@ -1,7 +1,7 @@
 ---
 type: jump-line
 generator: compterEnAvancant
-repeat: 10
+repeat: 6
 params:
   kind: monnaie
   notes: [500, 1000, 2000]

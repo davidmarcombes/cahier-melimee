@@ -2,7 +2,7 @@
 type: fraction-check
 title: "Recompose la fraction"
 generator: "recomposerFractions"
-repeat: 10
+repeat: 6
 params:
   level: mixed
 ---

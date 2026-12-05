@@ -2,7 +2,7 @@
 type: number-check
 title: "Addition avec 4"
 generator: "additionFacile"
-repeat: 10
+repeat: 6
 params:
   minA: 0
   maxA: 10

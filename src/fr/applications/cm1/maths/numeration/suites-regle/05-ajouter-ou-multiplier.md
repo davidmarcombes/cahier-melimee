@@ -2,7 +2,7 @@
 type: mcq
 title: "Quelle est la règle de cette suite ?"
 generator: suitesRegle
-repeat: 6
+repeat: 1
 params:
   mode: qcm
   ratios: [2, 3, 5]

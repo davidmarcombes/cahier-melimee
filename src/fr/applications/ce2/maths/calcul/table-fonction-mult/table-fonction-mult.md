@@ -2,7 +2,7 @@
 type: fill-table
 title: "Règle"
 generator: tableEntreeSortie
-repeat: 12
+repeat: 6
 params:
   op: mult
   minK: 2

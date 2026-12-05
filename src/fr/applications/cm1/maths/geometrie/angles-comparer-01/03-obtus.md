@@ -4,7 +4,7 @@ title: "Angles obtus"
 generator: trouverAngles
 params:
   target: obtus
-repeat: 2
+repeat: 1
 ---
 
 Un angle obtus est plus grand qu’un angle droit.

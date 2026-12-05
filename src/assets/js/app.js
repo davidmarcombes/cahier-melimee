@@ -94,7 +94,16 @@ document.addEventListener('alpine:init', () => {
     'target-blocks',
     'hundred-board',
     'dice-game',
+    'story-steps',
     'decimal-blocks',
+    'fraction-wall',
+    'prob-tree',
+    'glisse-nombre',
+    'partage',
+    'array-grid',
+    'balance',
+    'prop-table',
+    'report-cotes',
   ];
   const CSV_CLASSES = [
     'A1.1',

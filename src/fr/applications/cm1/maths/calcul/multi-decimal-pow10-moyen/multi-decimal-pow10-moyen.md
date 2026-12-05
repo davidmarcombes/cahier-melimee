@@ -2,7 +2,7 @@
 type: number-check
 title: "Effectue la multiplication."
 generator: multiDecimalPuissance10
-repeat: 12
+repeat: 6
 params:
   powers:
     - 10

@@ -2,7 +2,7 @@
 type: number-check
 title: "Divisions"
 generator: "divisionSimple"
-repeat: 10
+repeat: 6
 params:
   minDivisor: 2
   maxDivisor: 9

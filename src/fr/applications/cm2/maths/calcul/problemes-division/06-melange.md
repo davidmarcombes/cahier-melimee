@@ -2,7 +2,7 @@
 type: number-check
 title: "Problèmes de division"
 generator: problemesDivision
-repeat: 10
+repeat: 1
 params:
   mode: [ranger, partage, coupe, intervalles]
   reste: true

@@ -9,14 +9,14 @@
   {# Optional body #}
   <div x-show="cur.body" x-html="cur.body" class="prose dark:prose-invert text-sm text-center mb-4 max-w-none text-content-subtle"></div>
 
-  {# Statement rows #}
-  <div class="space-y-2 mb-5">
+  {# Statement rows — two columns when there are many short ones (fractions, numbers) #}
+  <div class="mb-5" :class="(cur.statements || []).length >= 5 && (cur.statements || []).every((t) => String(t).replace(/<[^>]*>/g, '').trim().length <= 26) ? 'grid grid-cols-2 gap-2' : 'space-y-2'">
     <template x-for="(stmt, i) in (cur.statements || [])" :key="i">
       <button
         type="button"
         @click="checkTap(i)"
         :disabled="solved"
-        class="w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 text-left
+        class="w-full flex items-center gap-2 sm:gap-3 px-2.5 sm:px-4 py-3 rounded-xl border-2 text-left
                transition-all duration-150 select-none bg-white dark:bg-slate-800"
         :class="{
           'border-primary-400 bg-primary-50 dark:bg-primary-900/20 shadow':

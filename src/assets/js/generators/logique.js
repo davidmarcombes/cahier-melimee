@@ -542,7 +542,7 @@
         const key = (r, c) => r * cols + c;
         const tok = (h, n) => (relative ? 'F' : ABS[h]) + (n > 1 ? n : '');
 
-        for (let attempt = 0; attempt < 400; attempt++) {
+        for (let attempt = 0; attempt < 1000; attempt++) {
           const blocked = new Set();
           if (city) for (let r = 1; r < rows; r += 2) for (let c = 1; c < cols; c += 2) blocked.add(key(r, c));
           const free = (r, c) => r >= 0 && c >= 0 && r < rows && c < cols && !blocked.has(key(r, c));
@@ -727,7 +727,7 @@
         const [minN, maxN] = params.cells || [4, 7];
         const touch = params.touch !== false;
         const AXES = { vh: ['v', 'h'], diag: ['d', 'a'], any: ['v', 'h', 'd', 'a'] };
-        for (let attempt = 0; attempt < 400; attempt++) {
+        for (let attempt = 0; attempt < 1000; attempt++) {
           const axis = randItem(AXES[params.axis || 'vh'] || [params.axis]);
           const diag = axis === 'd' || axis === 'a';
           const size = params.size || 7;

@@ -2,7 +2,7 @@
 type: number-check
 title: "Planter à intervalles réguliers"
 generator: problemesDivision
-repeat: 6
+repeat: 1
 params:
   mode: intervalles
   maxGaps: 20

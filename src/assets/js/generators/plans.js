@@ -97,7 +97,7 @@
   function townSvg(n, road, at, works) {
     const W = O + n * C + 26;
     const H = O + n * C + 2;
-    let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${Math.round(W * 1.45)}px;height:auto" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-plan="ville">`;
+    let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${Math.round(W * 1.45)}px;max-height:30vh;height:auto" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-plan="ville">`;
     for (let r = 0; r < n; r++)
       for (let c = 0; c < n; c++) {
         const [x, y] = [O + c * C, O + r * C];
@@ -123,7 +123,7 @@
   function classSvg(seat, doorLeft) {
     const [W, H] = [260, 214];
     const colX = (j) => (doorLeft ? 70 + j * 60 : 190 - j * 60); // column 0 is the door side
-    let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:360px;height:auto" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-plan="classe">`;
+    let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:360px;max-height:34vh;height:auto" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-plan="classe">`;
     s += `<rect x="30" y="4" width="200" height="${H - 8}" fill="none" stroke="var(--ct)" stroke-width="2"/>`;
     s += `<rect x="80" y="10" width="100" height="18" rx="2" fill="#166534"/>`;
     s += `<text x="130" y="23" font-size="11" text-anchor="middle" fill="#fff">tableau</text>`;
@@ -149,7 +149,7 @@
       generate(params = {}) {
         const ask = Array.isArray(params.ask) ? randItem(params.ask) : params.ask || 'case';
         const n = params.size || 6;
-        for (let attempt = 0; attempt < 200; attempt++) {
+        for (let attempt = 0; attempt < 1000; attempt++) {
           const { road, blocks } = townLayout(n);
           const cells = shuffle(blocks);
           const named = shuffle(PLACES).slice(0, Math.min(7, cells.length - 2));

@@ -3,3 +3,6 @@
 import { seriesPlayer } from './modules/player.js';
 
 window.seriesPlayer = seriesPlayer;
+import { calcPad } from './modules/calculator.js';
+
+window.calcPad = calcPad;

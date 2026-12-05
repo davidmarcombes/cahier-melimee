@@ -2,7 +2,7 @@
 type: number-check
 title: "Calcule. Commence par les parenthèses."
 generator: calculParentheses
-repeat: 4
+repeat: 2
 params:
   pairs: 2
   max: 15

@@ -12,6 +12,14 @@ const { AREA_CHECKS } = require('./aires.js');
 const { SOLID_CHECKS } = require('./solides.js');
 const { SPACE_CHECKS } = require('./espace.js');
 const { PLAN_CHECKS } = require('./plans.js');
+const { HISTOIRE_CHECKS } = require('./histoires.js');
+const { LECTURE_CHECKS } = require('./lecture.js');
+const { CM2_CHECKS } = require('./cm2-checks.js');
+const { ARBRE_CHECKS } = require('./arbres.js');
+const { MANIP_CHECKS } = require('./manips.js');
+const { FORME_GS_CHECKS } = require('./formes-gs.js');
+const { CP_CHECKS } = require('./cp-checks.js');
+const { PROGRAMME_CHECKS } = require('./programmes.js');
 
 // Generated exercises whose answer is not an "operation = ?" the type checks can read. Each check
 // recomputes the answer from what the pupil SEES (title, labels, tiles, rule text) — never from
@@ -282,10 +290,36 @@ const GEN_CHECKS = {
   ...SOLID_CHECKS,
   ...SPACE_CHECKS,
   ...PLAN_CHECKS,
+  ...HISTOIRE_CHECKS,
+  // Reading a problem (lib/lecture.js): the generators of generators/lecture.js
+  ...LECTURE_CHECKS,
+  // CM2 depth (lib/cm2-checks.js)
+  ...CM2_CHECKS,
+  ...ARBRE_CHECKS,
+  // Manipulations: glisse-nombre, partage, rectangles, balance, proportion tables, rounding… (lib/manips.js)
+  ...MANIP_CHECKS,
+  ...FORME_GS_CHECKS,
+  ...CP_CHECKS,
+  ...PROGRAMME_CHECKS,
   // Areas on squared paper and area boards (lib/aires.js)
   ...AREA_CHECKS,
   // Open line « pour aller à »: the title's start / end are the line's ends, the line goes up, and every
   // point in between is a round landmark (a whole hour; a whole euro; a ten)
+  // Area model: the parts shown add up to the factors shown, each cell is its column × its row,
+  // the total is the product
+  multiplicationRectangle: (e) => {
+    const t = e.table;
+    if (!t || !t.area) throw new Unparseable('no area');
+    const cols = t.headers.slice(1).map(num);
+    const rows = t.rows.map((r) => num(r[0].value));
+    const sum = (xs) => xs.reduce((x, y) => x + y, 0);
+    if (sum(cols) !== t.area.a) return `columns ${cols.join(' + ')} ≠ ${t.area.a}`;
+    if (sum(rows) !== t.area.b) return `rows ${rows.join(' + ')} ≠ ${t.area.b}`;
+    for (const [ri, r] of t.rows.entries())
+      for (const [ci, c] of r.slice(1).entries())
+        if (!c.blank || num(c.answer) !== cols[ci] * rows[ri]) return `cell ${cols[ci]} × ${rows[ri]}: ${c.answer}`;
+    return num(t.area.total.answer) === t.area.a * t.area.b ? null : `total ${t.area.total.answer}`;
+  },
   compterEnAvancant: (e) => {
     const kind = e.jl.kind;
     const time = kind === 'temps';
@@ -323,6 +357,116 @@ const GEN_CHECKS = {
           ? ad !== bd && (ad % bd === 0 || bd % ad === 0)
           : ad % bd && bd % ad;
     return ok ? null : `${e.fo.a} ${e.fo.op} ${e.fo.b}: denominators are not ${mode}`;
+  },
+  // Fraction story: the fractions of the story, in order, and its question say a ± b: « à eux deux » /
+  // « dans la journée » add the two parts; « reste » takes the part from the whole (« Le tout, c'est 8/8 »)
+  // or from what was left (« Il reste 6/10 … en mange 1/5 »)
+  // Fraction wall: the target and the tray read from the data; a solution must exist under the rules
+  // (re-added in exact fractions), the « avec des quarts » piece must be in the tray, the fewest count is
+  // the true minimum (searched again), and the title says the target and the rule
+  murFractions: (e) => {
+    const fw = e.fw;
+    const out = [];
+    const gcd = (x, y) => (y ? gcd(y, x % y) : x);
+    const [n, d] = String(fw.target).split('/').map(Number);
+    if (!(n > 0 && n < d)) out.push(`target ${fw.target} is not between 0 and 1`);
+    const L = [d, ...fw.pieces].reduce((a, b) => (a * b) / gcd(a, b), 1);
+    const t = (n * L) / d;
+    const sum = (list) => list.reduce((x, den) => x + L / den, 0);
+    const sol = fw.solution || [];
+    if (sum(sol) !== t) out.push(`the solution makes ${sum(sol)}/${L}, the target ${t}/${L}`);
+    if (sol.some((den) => !fw.pieces.includes(den))) out.push('the solution uses a piece not in the tray');
+    if (new Set(fw.pieces).size !== fw.pieces.length) out.push('a piece twice in the tray');
+    const title = clean(
+      String(e.title)
+        .replace(/<span class="fn">(\d+)<\/span><span class="fd">(\d+)<\/span>/g, '$1/$2')
+        .replace(/<[^>]*>/g, '')
+    );
+    if (!title.includes(fw.target)) out.push(`title « ${title} » does not say ${fw.target}`);
+    if (fw.use) {
+      if (sol.some((den) => !fw.use.includes(den))) out.push('the solution breaks « use »');
+      if (fw.askDen && (n * fw.askDen) % d) out.push(`${fw.target} = ?/${fw.askDen} is not whole`);
+      if (!fw.pieces.includes(fw.use[0])) out.push('the piece to use is not in the tray');
+    }
+    if (fw.kinds && new Set(sol).size !== fw.kinds)
+      out.push(`the solution has ${new Set(sol).size} kinds, ${fw.kinds} asked`);
+    if (fw.fewest) {
+      const best = new Array(t + 1).fill(Infinity);
+      best[0] = 0;
+      for (let x = 1; x <= t; x++)
+        for (const den of fw.pieces) if (L / den <= x) best[x] = Math.min(best[x], best[x - L / den] + 1);
+      if (best[t] !== fw.fewest) out.push(`fewest is ${best[t]}, declared ${fw.fewest}`);
+      if (!new RegExp(`en ${fw.fewest} pièce`).test(clean(String(e.body).replace(/<[^>]*>/g, ''))))
+        out.push('the body does not say the fewest count');
+    }
+    return out.length ? out.join('; ') : null;
+  },
+  // A fraction to place on a line cut in d-ths, written with another denominator: it lands on a graduation
+  // (equivalente: not a whole number; entier: a whole number), within the line
+  // The segment's drawn length over the unit's, in the unit's parts: the declared fraction, over the given denominator
+  longueurFraction: (e) => {
+    const u = String(e.body).match(/data-unit data-w="([\d.]+)" data-d="(\d+)"/);
+    const seg = String(e.body).match(/data-seg data-w="([\d.]+)"/);
+    if (!u || !seg) throw new Unparseable('no unit or segment drawn');
+    const [n, d] = String(e.answers[0]).split('/').map(Number);
+    if (String(d) !== String(e.given[1]) || d !== Number(u[2])) return `denominator ${d}, unit cut in ${u[2]}`;
+    return same(n / d, Number(seg[1]) / Number(u[1]))
+      ? null
+      : `AB is ${Number(seg[1]) / Number(u[1])} u, declared ${n}/${d}`;
+  },
+  // Every tile's value (decimal, fraction, « 2 + 5/10 ») against the target in the title: the equal ones are the answers
+  decimauxEgaux: (e) => {
+    const m = clean(String(e.title).replace(/<[^>]+>/g, '')).match(/égaux à (\d+,\d+)/);
+    if (!m) throw new Unparseable('no target in the title');
+    const target = num(m[1]);
+    const equal = e.tiles.map((t, i) => (same(fracValue(t), target) ? i : -1)).filter((i) => i >= 0);
+    const declared = [...e.tileAnswers].sort((x, y) => x - y);
+    if (!equal.length || equal.length === e.tiles.length) return `${equal.length} equal tiles of ${e.tiles.length}`;
+    return equal.join() === declared.join()
+      ? null
+      : `equal to ${m[1]}: ${equal.map((i) => fracText(e.tiles[i])).join(' ; ')}, declared ${declared.join()}`;
+  },
+  placerFractionEgale: (e) => {
+    if (e.type === 'fraction-check') {
+      const [n, D] = String(e.answers[0]).split('/').map(Number);
+      const w = num(e.operation);
+      if (String(D) !== e.given[1]) return `denominator ${D}, given ${e.given[1]}`;
+      return n === w * D ? null : `${w} = ${w * D}/${D}, declared ${n}/${D}`;
+    }
+    const nl = e.nl;
+    const m = String(e.answers[0]).match(/^(\d+)\/(\d+)$/);
+    if (!m) throw new Unparseable(`answer ${e.answers[0]}`);
+    const [n, D] = [Number(m[1]), Number(m[2])];
+    const out = [];
+    const v = n / D;
+    if (v <= nl.min || v > nl.max) out.push(`${n}/${D} is off the line [${nl.min}, ${nl.max}]`);
+    if ((v * nl.subdivisions) % 1 > 1e-9) out.push(`${n}/${D} is not on a graduation of ${nl.subdivisions}`);
+    if (D === nl.subdivisions) out.push(`${n}/${D} is already written in the line's parts`);
+    const whole = Number.isInteger(v);
+    if (/nombre entier/.test(e.body) !== whole)
+      out.push(`${n}/${D}: ${whole ? 'a whole number' : 'not whole'} vs « ${e.body} »`);
+    return out.length ? out.join('; ') : null;
+  },
+  fractionHistoire: (e) => {
+    const fr = [...String(e.body).matchAll(/<span class="fn">(\d+)<\/span><span class="fd">(\d+)<\/span>/g)].map(
+      (m) => `${m[1]}/${m[2]}`
+    );
+    const text = clean(String(e.body).replace(/<[^>]*>/g, ' '));
+    const q = clean(e.title);
+    let want;
+    if (/à eux deux|dans la journée/.test(q)) want = [fr[0], fr[1], '+'];
+    else if (/reste/.test(q) && /Le tout/.test(text)) want = [fr[1], fr[0], '−'];
+    else if (/reste/.test(q) && /Il reste/.test(text)) want = [fr[0], fr[1], '−'];
+    else throw new Unparseable(`question « ${q} »`);
+    if (fr.length !== 2) return `${fr.length} fractions in the story`;
+    if (/Le tout/.test(text) && fr[1].split('/')[0] !== fr[1].split('/')[1]) return `« Le tout » is ${fr[1]}`;
+    const got = [e.fo.a, e.fo.b, e.fo.op];
+    if (String(got) !== String(want))
+      return `the story says ${want[0]} ${want[2]} ${want[1]}, the drawing ${got.join(' ')}`;
+    const [[an, ad], [bn, bd]] = [e.fo.a, e.fo.b].map((f) => f.split('/').map(Number));
+    const value = an / ad + (e.fo.op === '−' ? -1 : 1) * (bn / bd);
+    if (value <= 0 || value > 1 + 1e-9) return `${e.fo.a} ${e.fo.op} ${e.fo.b} = ${value}`;
+    return null;
   },
   // « coûte 7,35 € » in the title is the amount to pay, and the coins offered can make it
   payerSomme: (e) => {
@@ -1176,6 +1320,45 @@ const GEN_CHECKS = {
     }
     return out.length ? out.join('; ') : null;
   },
+  // Angles in four boxes: each drawing measured again (flat: 180°), its box from the measure
+  classerAngles: (e) => {
+    const out = [];
+    const ids = e.categories.map((c) => c.id);
+    e.items.forEach((it, i) => {
+      const a = readAngle(it.html);
+      if (!a || !a.arcOk) return out.push(`item ${i} is not an angle drawing`);
+      const k = Math.abs(a.deg - 180) < 1 ? { kind: 'plat', unclear: [] } : angleKind(a.deg);
+      k.unclear.forEach((u) => out.push(`item ${i}: ${u}`));
+      if (k.kind && k.kind !== it.cat) out.push(`item ${i} measures ${a.deg.toFixed(0)}° (${k.kind}), in ${it.cat}`);
+    });
+    for (const id of ids) if (!e.items.some((it) => it.cat === id)) out.push(`box ${id} is empty`);
+    return out.length ? out.join('; ') : null;
+  },
+  // Protractor: the angle measured from the drawing; one arm on the baseline (its 0); the mcq offers the
+  // other scale's reading (180 − the angle) as the trap
+  mesurerAngle: (e) => {
+    const a = readAngle(e.body);
+    if (!a) return 'no angle drawing';
+    const deg = Math.round(a.deg);
+    const out = [];
+    if (Math.abs(a.deg - deg) > 0.3) out.push(`the angle measures ${a.deg.toFixed(1)}°`);
+    const pts = String(e.body)
+      .match(/<polyline\b[^>]*\spoints="([^"]+)"/)[1]
+      .trim()
+      .split(/\s+/)
+      .map((p) => p.split(',').map(Number));
+    if (Math.abs(pts[0][1] - pts[1][1]) > 0.2) out.push('no arm on the protractor baseline');
+    if (!/data-protractor=/.test(e.body)) out.push('no protractor');
+    if (e.type === 'number-check') {
+      if (Number(e.answers[0]) !== deg) out.push(`${deg}°, declared ${e.answers[0]}`);
+    } else {
+      const vals = e.mcqChoices.map((c) => Number(String(c).replace('°', '')));
+      if (vals[e.mcqAnswer] !== deg) out.push(`${deg}°, declared ${e.mcqChoices[e.mcqAnswer]}`);
+      if (vals.filter((v) => v === deg).length !== 1) out.push('the measure is offered twice or not at all');
+      if (deg !== 90 && !vals.includes(180 - deg)) out.push('no « other scale » choice');
+    }
+    return out.length ? out.join('; ') : null;
+  },
   rangerAngles: (e, params = {}) => {
     const angles = e.tiles.map(readAngle);
     if (angles.some((a) => !a || !a.arcOk)) return 'a tile is not an angle drawing';
@@ -1294,6 +1477,214 @@ const GEN_CHECKS = {
     c.slice(1).forEach((x, i) => {
       if (desc ? x >= c[i] : x <= c[i]) out.push(`${cols[i]} (${c[i]}) then ${cols[i + 1]} (${x})`);
     });
+    return out.length ? out.join('; ') : null;
+  },
+  // The price of one: « 6 croissants coûtent 5,70 € », « veut acheter 4 croissants »; the emoji rows
+  // say the same counts; step 1 the price of one, the last step the price asked (in cents, exact)
+  prixUnitaire: (e) => {
+    const stages = e.ss.stages;
+    const html = String(stages[0].html);
+    const t = clean(html.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ');
+    const m = t.match(/(\d+) (.+?) coûtent (\d+),(\d\d) € \. .* veut acheter (\d+) (.+?) \./);
+    if (!m) throw new Unparseable(`story « ${t} »`);
+    const [g, total, h] = [Number(m[1]), Number(m[3]) * 100 + Number(m[4]), Number(m[5])];
+    const out = [];
+    const rows = [...html.matchAll(/data-row="(\d+)"/g)].map((x) => Number(x[1]));
+    if (String(rows) !== String([g, h])) out.push(`rows ${rows} for ${g} and ${h}`);
+    if (total % g) return `${total} c is not shared into ${g} equal prices`;
+    const cents = (s) => {
+      const c = String(s).match(/^(\d+),(\d\d)$/);
+      if (!c) throw new Unparseable(`answer ${s}`);
+      return Number(c[1]) * 100 + Number(c[2]);
+    };
+    const last = stages.at(-1).ask;
+    if (cents(last.answer) !== (total / g) * h) out.push(`${h} cost ${(total / g) * h} c, declared ${last.answer}`);
+    if (!new RegExp(`payer pour ${h} `).test(clean(last.text))) out.push(`last question « ${last.text} »`);
+    if (stages.length > 1) {
+      const first = stages[0].ask;
+      if (!/combien coûte une? /.test(clean(first.text))) out.push(`step 1 « ${first.text} »`);
+      if (cents(first.answer) !== total / g) out.push(`one costs ${total / g} c, declared ${first.answer}`);
+    }
+    return out.length ? out.join('; ') : null;
+  },
+  // Bar chart problems: each question answered again from the bars alone (labels « 🍎 pommes »)
+  graphiqueProbleme: (e) => {
+    const bc = e.bc;
+    const out = [];
+    const val = new Map(bc.labels.map((l, i) => [clean(l).replace(/^\S+\s/, ''), bc.values[i]]));
+    bc.values.forEach((v) => {
+      if (v % bc.yStep || v > bc.yMax || v <= 0) out.push(`bar ${v} is off the graduation`);
+    });
+    const of = (n) => {
+      if (!val.has(n)) throw new Unparseable(`no bar « ${n} »`);
+      return val.get(n);
+    };
+    for (const q of bc.questions) {
+      const t = clean(q.text);
+      let m;
+      let want;
+      if ((m = t.match(/^Combien de (.+) de plus que de (.+) \?$/))) want = of(m[1]) - of(m[2]);
+      else if (/en tout \?$/.test(t)) want = bc.values.reduce((x, y) => x + y, 0);
+      else if ((m = t.match(/^Combien de (.+) faudrait-il en plus pour en avoir autant que de (.+) \?$/)))
+        want = of(m[2]) - of(m[1]);
+      else if ((m = t.match(/coûte (\d+) €\. Combien d’euros ont rapporté les (.+) \?$/)))
+        want = Number(m[1]) * of(m[2]);
+      else if ((m = t.match(/^Combien de (.+) \?$/))) want = of(m[1]);
+      else throw new Unparseable(`question « ${t} »`);
+      if (want <= 0) out.push(`« ${t} » gives ${want}`);
+      if (Number(q.answer) !== want) out.push(`« ${t} »: ${want}, declared ${q.answer}`);
+    }
+    return out.length ? out.join('; ') : null;
+  },
+  // Pictogram → bar chart to build: each row's emojis counted, times what one emoji is worth
+  graphiquePictogramme: (e) => {
+    const bc = e.bc;
+    const out = [];
+    const text = clean(String(e.body).replace(/<[^>]*>/g, ' '));
+    const scale = Number((text.match(/un dessin compte pour\s+(\d+)/i) || [])[1]);
+    if (!scale) throw new Unparseable('no « un dessin compte pour »');
+    const rows = [...String(e.body).matchAll(/<td[^>]*>([^<]+)<\/td><td data-picto="([^"]+)"[^>]*>([^<]*)<\/td>/g)];
+    if (rows.length !== bc.labels.length) return `${rows.length} pictogram rows for ${bc.labels.length} bars`;
+    rows.forEach(([, name, icon, icons], i) => {
+      const n = [...icons.matchAll(new RegExp(icon.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gu'))].length;
+      if (!clean(bc.labels[i]).endsWith(clean(name).trim())) out.push(`row « ${name} » vs bar « ${bc.labels[i]} »`);
+      if (!bc.labels[i].startsWith(icon)) out.push(`row icon ${icon} vs bar « ${bc.labels[i]} »`);
+      if (n * scale !== bc.values[i]) out.push(`${name}: ${n} × ${scale}, declared ${bc.values[i]}`);
+      if (bc.values[i] % bc.yStep || bc.values[i] > bc.yMax) out.push(`${bc.values[i]} cannot be built`);
+    });
+    return out.length ? out.join('; ') : null;
+  },
+  // Every possible outcome tapped: the colours (or faces) the drawing has, each once; no other tile
+  hasardIssues: (e) => {
+    const pics = String(e.body).match(/<svg\b[\s\S]*?<\/svg>/g) || [];
+    const r = pics.length === 1 && readChance(pics[0]);
+    if (!r) return 'body is not one chance drawing';
+    const out = [...r.problems];
+    const there = new Set(r.outcomes);
+    const read = e.tiles.map((t) => {
+      const face = String(t).match(/data-face="(\d)"/);
+      return face ? Number(face[1]) : tileColour(t);
+    });
+    if (read.some((x) => x === null)) return 'a tile is neither a colour nor a face';
+    if (new Set(read).size !== read.length) out.push(`two tiles say the same: ${read.join(', ')}`);
+    const want = read.map((x, i) => (there.has(x) ? i : -1)).filter((i) => i >= 0);
+    if (want.length !== there.size) out.push(`the drawing has ${[...there].join(', ')}, the tiles ${read.join(', ')}`);
+    if (String([...e.tileAnswers].sort()) !== String(want))
+      out.push(`possible tiles ${want}, declared ${e.tileAnswers}`);
+    if (want.length === read.length) out.push('every tile is possible');
+    return out.length ? out.join('; ') : null;
+  },
+  // « Two outcomes, so one chance in two »: the drawing says if the event is exactly, more or less
+  hasardDeuxIssues: (e) => {
+    const pics = String(e.body).match(/<svg\b[\s\S]*?<\/svg>/g) || [];
+    const r = pics.length === 1 && readChance(pics[0]);
+    if (!r) return 'body is not one chance drawing';
+    const out = [...r.problems];
+    const { items } = readEvent(e.title.replace(/:.*$/, ''), r.source);
+    if (items.length !== 1) return `not one outcome in « ${e.title} »`;
+    const a = r.outcomes.filter((o) => o === items[0]).length;
+    const n = r.outcomes.length;
+    if (!a) out.push(`${items[0]} is not on the drawing`);
+    const said = String(e.body).replace(/<[^>]*>/g, '');
+    if (!/une chance sur deux/.test(said)) out.push('no « une chance sur deux » claim');
+    const want = 2 * a === n ? /^Oui/ : 2 * a > n ? /plus d’une chance/ : /moins d’une chance/;
+    const fit = e.mcqChoices.map((c, i) => (want.test(c) ? i : -1)).filter((i) => i >= 0);
+    if (fit.length !== 1 || e.mcqAnswer !== fit[0])
+      out.push(`${a} chances in ${n}, declared « ${e.mcqChoices[e.mcqAnswer]} »`);
+    return out.length ? out.join('; ') : null;
+  },
+  // Chance or known beforehand, read from the card: nobody looks, a die / coin is thrown, a wheel spun,
+  // a name drawn; looking, putting the die down or a calculation, the calendar, nature: known
+  hasardOuPas: (e) => {
+    const ids = e.categories.map((c) => c.id).join();
+    if (ids !== 'hasard,avance') return `boxes ${ids}`;
+    const out = [];
+    for (const it of e.items) {
+      const t = String(it.html).replace(/<[^>]*>/g, '');
+      const known = /en regardant|avec la main|calcule|demain|soleil|glaçon/.test(t);
+      const chance = !known && /sans regarder|lance|tourner|tire au sort/.test(t);
+      if (!known && !chance) throw new Unparseable(`card « ${t} »`);
+      if ((it.cat === 'hasard') !== chance) out.push(`« ${t} » in ${it.cat}`);
+    }
+    const n = e.items.filter((it) => it.cat === 'hasard').length;
+    if (!n || n === e.items.length) out.push('one box is empty');
+    return out.length ? out.join('; ') : null;
+  },
+  // Programmes de calcul: the instruction blocks read back from their words, the chain checked by
+  // running them (avant), undoing them from the last (remonter), or the tiles' order (ordre, the only one)
+  programmeCalcul: (e) => {
+    const WORDS = [
+      [/^Ajoute (\d+)$/, '+'],
+      [/^Retire (\d+)$/, '−'],
+      [/^Multiplie par (\d+)$/, '×'],
+      [/^Divise par (\d+)$/, '÷'],
+    ];
+    const blockOf = (html) => {
+      const t = clean(
+        String(html)
+          .replace(/<span aria-hidden="true">[^<]*<\/span>/g, '')
+          .replace(/<[^>]*>/g, '')
+      )
+        .replace(/\s+/g, ' ')
+        .trim();
+      for (const [re, op] of WORDS) {
+        const m = t.match(re);
+        if (m) return [op, Number(m[1])];
+      }
+      throw new Unparseable(`block « ${t} »`);
+    };
+    const run = (x, [op, n]) => (op === '+' ? x + n : op === '−' ? x - n : op === '×' ? x * n : x / n);
+    const INV = { '+': '−', '−': '+', '×': '÷', '÷': '×' };
+    const out = [];
+    if (e.type === 'drag-sort') {
+      const blocks = e.tiles.map(blockOf);
+      const t = clean(String(e.title)).match(/transforme (\d+) en (\d+)/);
+      if (!t) throw new Unparseable(`title « ${e.title} »`);
+      const [x, end] = [Number(t[1]), Number(t[2])];
+      const perms = (a) =>
+        a.length < 2 ? [a] : a.flatMap((v, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [v, ...p]));
+      const ok = (p) => {
+        let v = x;
+        for (const st of p) {
+          v = run(v, st);
+          if (!Number.isInteger(v) || v < 0) return false;
+        }
+        return v === end;
+      };
+      if (!ok(blocks)) out.push(`the listed order does not turn ${x} into ${end}`);
+      const n = new Set(perms(blocks).filter(ok).map(String)).size;
+      if (n !== 1) out.push(`${n} orders turn ${x} into ${end}`);
+      return out.length ? out.join('; ') : null;
+    }
+    const blocks = [...String(e.body).matchAll(/<span data-instr[^>]*>([\s\S]*?)<\/span><\/div>/g)].map((m) =>
+      blockOf(m[1])
+    );
+    if (blocks.length < 2) throw new Unparseable(`${blocks.length} blocks`);
+    const backwards = /obtient (\d+)/.exec(clean(e.title));
+    // no help: only the number chosen, which the programme turns into the result
+    if (e.type === 'number-check') {
+      if (!backwards) throw new Unparseable(`title « ${e.title} »`);
+      const x = num(e.answers[0]);
+      return blocks.reduce(run, x) === Number(backwards[1]) ? null : `${x} run forwards does not give ${backwards[1]}`;
+    }
+    const steps = backwards ? [...blocks].reverse().map(([op, n]) => [INV[op], n]) : blocks;
+    const start = num(e.chain.start);
+    if (backwards && start !== Number(backwards[1]))
+      out.push(`chain starts at ${start}, the result is ${backwards[1]}`);
+    if (!backwards && !new RegExp(`avec ${start}\\.$`).test(clean(e.title)))
+      out.push(`chain starts at ${start}: « ${e.title} »`);
+    if (e.chain.steps.length !== steps.length) return `${e.chain.steps.length} boxes for ${steps.length} blocks`;
+    let v = start;
+    e.chain.steps.forEach((st, i) => {
+      const [op, n] = steps[i];
+      // « … »: the step to find is not written (the box still holds its result)
+      if (st.op !== '…' && clean(st.op).replace(/\s+/g, ' ') !== `${op} ${n}`)
+        out.push(`box ${i + 1} is « ${st.op} », want ${op} ${n}`);
+      v = run(v, [op, n]);
+      if (!same(num(st.answer), v)) out.push(`box ${i + 1}: ${v}, declared ${st.answer}`);
+    });
+    // going back up lands on a number the programme does turn into the result
+    if (backwards && blocks.reduce(run, v) !== start) out.push(`${v} run forwards does not give ${start}`);
     return out.length ? out.join('; ') : null;
   },
   // GS manipulations: box of 10, game track, balance — read again from the drawing (lib/manipulations.js)

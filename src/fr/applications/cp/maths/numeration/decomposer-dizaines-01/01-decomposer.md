@@ -2,7 +2,7 @@
 type: decomp
 title: "Décompose ce nombre."
 generator: decompoAdditif
-repeat: 8
+repeat: 6
 params:
   minVal: 10
   maxVal: 99

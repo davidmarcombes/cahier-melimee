@@ -2,7 +2,7 @@
 type: thermometer
 title: "Lis la balance"
 generator: lireMesure
-repeat: 4
+repeat: 1
 params:
   kind: dial
   scales: [{ max: 10, step: 0.2, label: 1, unit: kg }, { max: 3, step: 0.1, label: 0.5, unit: kg }, { max: 4, step: 0.25, label: 1, unit: kg }]

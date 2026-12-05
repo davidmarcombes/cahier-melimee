@@ -2,7 +2,7 @@
 type: mcq
 title: À droite, à gauche
 generator: positionsEspace
-repeat: 4
+repeat: 3
 params:
   ask: [droite, gauche]
 ---

@@ -2,7 +2,7 @@
 type: tile-select
 title: Les prismes
 generator: trouverSolides
-repeat: 2
+repeat: 1
 params:
   target: prisme
   count: 8

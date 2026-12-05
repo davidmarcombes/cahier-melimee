@@ -2,7 +2,7 @@
 type: tile-select
 title: Droites parallèles
 generator: droitesPositions
-repeat: 3
+repeat: 2
 params:
   target: paralleles
   near: true

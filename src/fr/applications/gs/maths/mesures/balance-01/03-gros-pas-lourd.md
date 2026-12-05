@@ -6,5 +6,5 @@ generator: balanceGS
 params:
   ask: lourd
   trap: true
-repeat: 3
+repeat: 2
 ---

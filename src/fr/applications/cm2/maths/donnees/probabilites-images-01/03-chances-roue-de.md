@@ -6,5 +6,5 @@ params:
   sources: [roue, de]
   mix: true
   union: true
-repeat: 3
+repeat: 1
 ---

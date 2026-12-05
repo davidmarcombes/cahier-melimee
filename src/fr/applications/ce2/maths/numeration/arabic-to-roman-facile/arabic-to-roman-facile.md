@@ -2,7 +2,7 @@
 type: number-check
 title: "Écris en chiffres romains"
 generator: "romanNumeralsReverse"
-repeat: 10
+repeat: 6
 params:
   min: 1
   max: 20

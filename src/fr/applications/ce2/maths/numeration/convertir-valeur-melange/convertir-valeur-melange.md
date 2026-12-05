@@ -2,7 +2,7 @@
 type: number-check
 title: "Convertis."
 generator: convertirValeurPos
-repeat: 15
+repeat: 6
 params:
   types:
     - h-t

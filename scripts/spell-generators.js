@@ -45,6 +45,8 @@ const SKIP_KEYS = new Set([
   'task',
   'shape',
   'axis',
+  'kind',
+  'key',
 ]);
 function texts(value, key, out) {
   if (SKIP_KEYS.has(key)) return out;

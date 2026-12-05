@@ -5,5 +5,5 @@ generator: rangerAngles
 params:
   count: 3
   gap: 25
-repeat: 3
+repeat: 1
 ---

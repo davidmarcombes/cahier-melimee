@@ -2,7 +2,7 @@
 type: number-check
 title: "Partager des euros"
 generator: problemesDivision
-repeat: 6
+repeat: 1
 params:
   mode: partage
   decimal: true

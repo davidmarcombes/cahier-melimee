@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: chiffrePlaceValeur
-repeat: 15
+repeat: 6
 params:
   maxNum: 999
   places:

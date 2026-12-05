@@ -1,7 +1,7 @@
 ---
 type: compare
 generator: comparerNombresPaires
-repeat: 10
+repeat: 6
 params:
   min: 100000000
   max: 9999999999

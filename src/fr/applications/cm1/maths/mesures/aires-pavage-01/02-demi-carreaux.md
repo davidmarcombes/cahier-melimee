@@ -2,7 +2,7 @@
 type: number-check
 title: "Quelle est l’aire de la figure ?"
 generator: aireQuadrillage
-repeat: 2
+repeat: 1
 params:
   squares: [5, 8]
   halves: [2, 2]

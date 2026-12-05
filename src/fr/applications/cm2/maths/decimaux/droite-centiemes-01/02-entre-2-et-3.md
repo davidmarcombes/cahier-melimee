@@ -2,7 +2,7 @@
 type: ruler
 title: "Lis la valeur indiquée par A"
 generator: ruler
-repeat: 4
+repeat: 2
 params:
   min: 2
   max: 3

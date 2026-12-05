@@ -2,7 +2,7 @@
 type: venn
 title: "Classe les nombres"
 generator: vennNombres
-repeat: 8
+repeat: 6
 params:
   level: CM2
 ---

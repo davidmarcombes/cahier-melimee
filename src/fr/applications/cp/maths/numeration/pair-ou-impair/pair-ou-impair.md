@@ -2,7 +2,7 @@
 type: number-check
 title: "Pair ou impair ?"
 generator: "pairOuImpair"
-repeat: 12
+repeat: 6
 params:
   min: 1
   max: 20

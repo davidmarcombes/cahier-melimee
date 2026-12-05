@@ -5,5 +5,5 @@ say: "Touche le plus lourd."
 generator: balanceGS
 params:
   ask: lourd
-repeat: 3
+repeat: 2
 ---

@@ -1,22 +1,25 @@
 {# Classify — drag items into labelled category boxes #}
-{# Data shape: { type:'classify', categories:[{id,label},...], items:[{html,cat},...] } #}
+{# Data shape: { type:'classify', categories:[{id,label,svg?},...], items:[{html,cat},...] } — svg: a picture as the box label (GS shape families) #}
+{# classifyStack: boxes stacked full width, items are text cards (stories to sort) #}
 <div x-show="cur.type === 'classify'" class="space-y-4">
   <div x-show="cur.body" x-html="cur.body" class="prose dark:prose-invert text-sm text-center max-w-none text-content-subtle"></div>
 
   {# Category boxes #}
   <template x-if="cur.categories">
     <div>
-      <div class="flex gap-2 mb-4">
+      <div class="gap-2 mb-4" :class="cur.classifyStack ? 'grid grid-cols-1 sm:grid-cols-2' : 'flex'">
         <template x-for="(cat, ci) in (cur.categories || [])" :key="ci">
           <div
-            class="flex-1 rounded-xl border-2 cursor-pointer transition-colors min-h-[7rem] flex flex-col"
+            class="flex-1 rounded-xl border-2 cursor-pointer transition-colors flex flex-col"
+            :style="cur.classifyStack ? 'min-height: 4rem' : 'min-height: 7rem'"
             :class="classifySelected !== null
               ? 'border-primary-400 bg-primary-50 dark:bg-primary-900/20 hover:bg-primary-100 dark:hover:bg-primary-900/30'
               : 'border-slate-300 dark:border-slate-600 bg-surface-subtle'"
             @click="classifyPlaceItem(cat.id)">
-            <div class="js-classify-label text-center text-xs font-semibold text-primary-700 dark:text-primary-300 px-2 pt-2 pb-1 border-b border-slate-200 dark:border-slate-600"
-                 x-text="cat.label"></div>
-            <div class="flex flex-wrap justify-center items-center gap-1.5 p-2 flex-1">
+            <div class="js-classify-label flex justify-center items-center text-center text-xs font-semibold text-primary-700 dark:text-primary-300 px-2 pt-2 pb-1 border-b border-slate-200 dark:border-slate-600">
+              <span x-show="cat.svg" x-html="cat.svg || ''" class="js-classify-label-svg"></span><span x-text="cat.label"></span>
+            </div>
+            <div class="flex flex-wrap justify-center items-center gap-1.5 p-2 flex-1" :class="cur.classifyStack && 'flex-col items-stretch'">
               <template x-for="(it, ii) in (cur.items || [])" :key="'p'+ci+ii">
                 <button
                   type="button"
@@ -24,12 +27,13 @@
                   @click.stop="classifyPickBack(ii)"
                   :disabled="solved"
                   class="js-classify-item inline-flex items-center justify-center rounded-lg border-2 px-2 py-1 coarse:min-h-11 coarse:min-w-11 transition-all"
-                  :class="classifyErrors.includes(ii)
+                  :class="[cur.classifyStack && 'js-classify-card text-left text-sm justify-start', classifyErrors.includes(ii)
                     ? 'border-red-400 bg-red-50 dark:bg-red-900/20'
                     : solved
                       ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
-                      : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-primary-400'"
-                  x-html="it.html">
+                      : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-primary-400']"
+>
+                  <span x-html="it.html" :class="cur.classifyStack && 'w-full'"></span>
                 </button>
               </template>
             </div>
@@ -38,20 +42,23 @@
       </div>
 
       {# Item bank — unplaced items #}
-      <div class="flex flex-wrap justify-center gap-2 min-h-[3rem]">
+      <div class="flex flex-wrap justify-center gap-2 min-h-[3rem]" :class="cur.classifyStack && 'flex-col'">
         <template x-for="(it, ii) in (cur.items || [])" :key="'bank'+ii">
           <button
             type="button"
             x-show="classifyPlacements[ii] === undefined"
             @click="classifySelect(ii)"
             :disabled="solved"
-            class="js-classify-item inline-flex items-center justify-center rounded-xl border-2 px-3 py-2 coarse:py-3 transition-all font-bold"
+            class="js-classify-item inline-flex items-center justify-center rounded-xl border-2 px-3 py-2 coarse:py-3 transition-all"
             :class="{
+              'font-bold': !cur.classifyStack,
+              'js-classify-card text-left text-base justify-start': cur.classifyStack,
               'border-primary-500 bg-primary-100 dark:bg-primary-900/30 ring-2 ring-primary-300 scale-105': classifySelected === ii,
               'border-red-400 bg-red-50 dark:bg-red-900/20': classifyErrors.includes(ii),
               'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-primary-400 hover:shadow': classifySelected !== ii && !classifyErrors.includes(ii)
             }"
-            x-html="it.html">
+>
+            <span x-html="it.html" :class="cur.classifyStack && 'w-full'"></span>
           </button>
         </template>
       </div>

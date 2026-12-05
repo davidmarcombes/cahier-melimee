@@ -2,7 +2,7 @@
 type: sequence
 title: "Trouve le nombre manquant."
 generator: suitesRegle
-repeat: 8
+repeat: 1
 params:
   mode: manquant
   down: mixed

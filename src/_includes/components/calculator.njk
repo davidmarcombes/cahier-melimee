@@ -1,0 +1,31 @@
+{# Calculatrice (front matter calculator: true): a calculator button, then a small calculator docked on the right on a
+   landscape screen and at the bottom on a portrait one (.calc-pad in input.css; logic in modules/calculator.js) #}
+<div x-data="calcPad()" x-show="cur && cur.calculator" x-cloak @keydown.window="calcKeydown($event)">
+  <button type="button" x-show="!calcOpen" @click="calcOpen = true"
+    class="js-calc-open calc-toggle fixed z-30 flex items-center gap-2 rounded-full bg-surface-chrome border-2 border-slate-200 dark:border-slate-700 shadow-lg px-4 py-3 font-semibold text-content-default hover:border-primary-400"
+    aria-label="Ouvrir la calculatrice"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/></svg><span class="calc-toggle-label">Calculatrice</span></button>
+
+  <div x-show="calcOpen" role="dialog" aria-label="Calculatrice"
+    class="js-calc calc-pad fixed z-30 bg-surface-chrome border border-slate-200 dark:border-slate-700 shadow-2xl p-3">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-sm font-semibold text-content-subtle">Calculatrice</span>
+      <button type="button" @click="calcOpen = false" class="w-9 h-9 rounded-full text-content-subtle hover:bg-surface-subtle text-xl leading-none" aria-label="Fermer la calculatrice">✕</button>
+    </div>
+    <div class="rounded-xl bg-surface-subtle border border-slate-200 dark:border-slate-700 px-3 py-2 mb-2 text-right min-h-[4.5rem]" aria-live="polite">
+      <p class="js-calc-expr text-base text-content-subtle break-all min-h-[1.5rem]" x-text="calcExpr.replace(/([+−×÷])/g, ' $1 ') + (calcDone ? ' =' : '')"></p>
+      <p class="js-calc-result text-2xl font-bold text-content-default break-all" x-text="calcResult"></p>
+      <p class="js-calc-rest text-sm text-primary-700 dark:text-primary-300" x-show="calcRest" x-text="calcRest"></p>
+    </div>
+    <button type="button" x-show="calcCanSend" @click="calcSend()"
+      class="js-calc-send w-full mb-2 py-2 rounded-xl bg-primary-500 text-white font-semibold hover:bg-primary-600 active:scale-95 transition-all">Mettre dans ma réponse</button>
+    <div class="grid grid-cols-4 gap-1.5">
+      <template x-for="k in ['C', '⌫', '÷', '×', '7', '8', '9', '−', '4', '5', '6', '+', '1', '2', '3', '=', '0', ',']" :key="k">
+        <button type="button" @click="calcKey(k)"
+          class="js-calc-key h-11 rounded-xl font-bold text-lg transition-colors active:scale-95"
+          :class="(k === '=' ? 'row-span-2 h-auto bg-primary-500 text-white hover:bg-primary-600 ' : '') + (k === '0' ? 'col-span-2 ' : '') + (/[+−×÷]/.test(k) ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 ' : k === 'C' || k === '⌫' ? 'bg-slate-100 dark:bg-slate-800 text-content-subtle ' : k !== '=' ? 'bg-surface-subtle border border-slate-200 dark:border-slate-700 text-content-default ' : '')"
+          :aria-label="{ 'C': 'Tout effacer', '⌫': 'Effacer un chiffre', '÷': 'divisé par', '×': 'multiplié par', '−': 'moins', '+': 'plus', '=': 'égal', ',': 'virgule' }[k] || k"
+          x-text="k"></button>
+      </template>
+    </div>
+  </div>
+</div>

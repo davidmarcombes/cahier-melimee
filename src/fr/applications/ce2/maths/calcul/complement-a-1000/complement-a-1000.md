@@ -2,7 +2,7 @@
 type: number-check
 title: "Complément à 1000"
 generator: "complementNombre"
-repeat: 10
+repeat: 6
 params:
   target: 1000
   side: random

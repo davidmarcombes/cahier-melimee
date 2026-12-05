@@ -6,6 +6,23 @@
   const { rand, randItem, shuffle } =
     typeof module !== 'undefined' && module.exports ? require('./_core.js') : root.GenCore;
 
+  // ── Fraction stories: a pizza, a chocolate bar, a walk — the drawing is the thing being shared ────
+  // [name, emoji, model, « de la pizza », kids' verbs (eat / walk), what is left]
+  const FRAC_STORIES = {
+    pizza: { emoji: '🍕', model: 'disque', of: 'de la pizza', did: 'mange', done: 'mangée' },
+    chocolat: { emoji: '🍫', model: 'bande', of: 'de la tablette de chocolat', did: 'mange', done: 'mangée' },
+    chemin: { emoji: '🥾', model: 'droite', of: 'du chemin', did: 'parcourt', done: 'parcourue' },
+  };
+  const FRAC_KIDS = [
+    ['Léa', 'elle'],
+    ['Tom', 'il'],
+    ['Inès', 'elle'],
+    ['Hugo', 'il'],
+    ['Zoé', 'elle'],
+    ['Malo', 'il'],
+  ];
+  const fracHtml = (n, d) => `<span class="frac"><span class="fn">${n}</span><span class="fd">${d}</span></span>`;
+
   const generators = {
     // Compare deux fractions dessinées (même forme de chaque côté) : < > ou =.
     // mode `same-d` (même dénominateur : on compte les parts) ou `same-n` (même numérateur : la part la plus
@@ -322,12 +339,9 @@
         const c = rand(1, 9); // hundredths digit (always ≥1)
         const N = a * 100 + b * 10 + c;
 
-        // Inline fraction: stacked numerator/denominator
+        // Stacked fraction, centred on the line like the « + » around it (site-wide .frac)
         const F = (n, d) =>
-          `<span style="display:inline-flex;flex-direction:column;align-items:center;` +
-          `vertical-align:-0.35em;margin:0 2px;line-height:1.2;font-size:0.9em">` +
-          `<span style="border-bottom:1px solid currentColor;padding:0 3px;text-align:center">${n}</span>` +
-          `<span style="padding:0 3px;text-align:center">${d}</span></span>`;
+          `<span class="frac" style="font-size:1.05em;margin:0 0.15em"><span class="fn">${n}</span><span class="fd">${d}</span></span>`;
 
         const P = ' + ';
         // --- Valid decompositions ---
@@ -359,7 +373,7 @@
 
         return {
           type: 'checkbox',
-          title: `Coche toutes les décompositions correctes de ${F(N, 100)}.`,
+          title: `Coche toutes les décompositions correctes de ${F(N, 100)}`,
           statements: picked.map((x) => x.s),
           checkedAnswers: picked.reduce((acc, x, i) => {
             if (x.ok) acc.push(i);
@@ -736,7 +750,7 @@
           const body =
             `<p>Dans un groupe de <strong>${total} ${ctx.noun}</strong>, ` +
             `${fracSpan} ${ctx.verb}.</p>` +
-            `<p class="mt-2 text-base text-content-subtle">Combien ${ctx.question} ?</p>`;
+            `<p class="mt-2">Combien ${ctx.question} ?</p>`;
           return {
             type: 'number-check',
             body,
@@ -746,7 +760,7 @@
         } else {
           const body =
             `<p>${fracSpan} des <strong>${ctx.noun}</strong> ${ctx.verb}. Il y en a <strong>${part}</strong>.</p>` +
-            `<p class="mt-2 text-base text-content-subtle">Combien y a-t-il de ${ctx.noun} en tout ?</p>`;
+            `<p class="mt-2">Combien y a-t-il de ${ctx.noun} en tout ?</p>`;
           return {
             type: 'number-check',
             body,
@@ -1010,6 +1024,271 @@
       },
     },
 
+    // murFractions: fraction-wall — fill the track under a target bar n/d (drawn to scale) with unit pieces
+    //   1/den (each drawn at its true length) until it is exactly as long. mode une: with one kind of piece
+    //   (« avec des quarts »), then write n/d = ?/D; libre: any pieces of the tray; deux: exactly two kinds
+    //   of pieces (3/4 = 1/2 + 1/4); moins: the target written big (6/8), the fewest pieces possible.
+    //   params: mode, dens ([2, 4, 8]: the pieces that exist at this level)
+    murFractions: {
+      generate(params = {}) {
+        const mode = params.mode || randItem(['une', 'libre', 'deux', 'moins']);
+        const dens = params.dens || [2, 4, 8];
+        const gcd = (x, y) => (y ? gcd(y, x % y) : x);
+        const lcm = (a, b) => (a * b) / gcd(a, b);
+        const L = dens.reduce(lcm, 1);
+        const NAMES = {
+          2: 'demis',
+          3: 'tiers',
+          4: 'quarts',
+          5: 'cinquièmes',
+          6: 'sixièmes',
+          8: 'huitièmes',
+          10: 'dixièmes',
+          12: 'douzièmes',
+        };
+        const frac = (n, d) => `<span class="frac"><span class="fn">${n}</span><span class="fd">${d}</span></span>`;
+        // fewest pieces of the tray making `t` L-ths, and one such list (coin change)
+        const fewest = (t, tray) => {
+          const best = new Array(t + 1).fill(null);
+          best[0] = [];
+          for (let x = 1; x <= t; x++)
+            for (const den of tray) {
+              const v = L / den;
+              if (v <= x && best[x - v] && (!best[x] || best[x - v].length + 1 < best[x].length))
+                best[x] = [...best[x - v], den];
+            }
+          return best[t];
+        };
+        for (let tries = 0; tries < 500; tries++) {
+          const d = randItem(dens.filter((x) => x < L || dens.length === 1));
+          const n = rand(1, d - 1);
+          if (gcd(n, d) !== 1) continue;
+          const t = (n * L) / d; // the target in L-ths
+          if (mode === 'une') {
+            const D = randItem(dens.filter((x) => x > d && x % d === 0));
+            if (!D) continue;
+            const others = shuffle(dens.filter((x) => x !== D && t % (L / x) !== 0));
+            const tray = shuffle([
+              D,
+              ...others.slice(0, 1),
+              ...shuffle(dens.filter((x) => x !== D && !others.includes(x))).slice(0, 1),
+            ]);
+            return {
+              type: 'fraction-wall',
+              title: `Fais ${frac(n, d)} avec des ${NAMES[D]}`,
+              body: '<p>Pose des pièces <strong>pareilles</strong> jusqu’à ce que ta barre soit aussi longue.</p>',
+              fw: { target: `${n}/${d}`, pieces: tray, use: [D], askDen: D, solution: Array((n * D) / d).fill(D) },
+            };
+          }
+          if (mode === 'libre') {
+            const tray = shuffle(dens).slice(0, Math.min(4, dens.length));
+            const sol = fewest(t, tray);
+            if (!sol || sol.length < 2) continue;
+            return {
+              type: 'fraction-wall',
+              title: `Fais ${frac(n, d)} avec les pièces que tu veux`,
+              body: '<p>Ta barre doit être <strong>exactement</strong> aussi longue.</p>',
+              fw: { target: `${n}/${d}`, pieces: tray, solution: sol },
+            };
+          }
+          if (mode === 'deux') {
+            // a solution with exactly two kinds: a pieces of x and b pieces of y
+            const tray = shuffle(dens).slice(0, Math.min(4, dens.length));
+            const sols = [];
+            for (const x of tray)
+              for (const y of tray)
+                if (x < y)
+                  for (let a = 1; a * (L / x) < t; a++) {
+                    const rest = t - a * (L / x);
+                    if (rest % (L / y) === 0) sols.push([...Array(a).fill(x), ...Array(rest / (L / y)).fill(y)]);
+                  }
+            if (!sols.length) continue;
+            return {
+              type: 'fraction-wall',
+              title: `Fais ${frac(n, d)} avec <strong>deux sortes</strong> de pièces`,
+              body: '<p>Utilise deux sortes de pièces, pas plus, pas moins.</p>',
+              fw: { target: `${n}/${d}`, pieces: tray, kinds: 2, solution: randItem(sols) },
+            };
+          }
+          // moins: the target written with a big denominator, the fewest pieces of the tray
+          const k = randItem(dens.filter((x) => x > d && x % d === 0).map((x) => x / d));
+          if (!k) continue;
+          const tray = shuffle(dens).slice(0, Math.min(4, dens.length));
+          if (!tray.includes(d * k)) continue;
+          const sol = fewest(t, tray);
+          if (!sol || sol.length >= n * k) continue; // fewer than with the pieces of its own name
+          return {
+            type: 'fraction-wall',
+            title: `Fais ${frac(n * k, d * k)} avec le <strong>moins de pièces</strong> possible`,
+            body: `<p>Tu peux le faire en <strong>${sol.length}</strong> pièce${sol.length > 1 ? 's' : ''}.</p>`,
+            fw: { target: `${n * k}/${d * k}`, pieces: tray, fewest: sol.length, solution: sol },
+          };
+        }
+        throw new Error('murFractions: no target for these pieces');
+      },
+    },
+
+    // longueurFraction: fraction-check (CE2 « partager une unité de longueur », CM2 « exprimer une longueur à l'aide
+    //   d'une fraction ») — the unit u drawn as a strip cut in d equal parts, a segment AB drawn under a scale of
+    //   d-ths from 0: how long is AB, in u? The denominator is given (the parts of u). params: dens ([2, 3, 4, 5, 6,
+    //   8, 10]), max (3: AB ≤ 3 u), whole (false: never a whole number of u)
+    longueurFraction: {
+      generate(params = {}) {
+        const d = randItem(params.dens || [2, 3, 4, 5, 6, 8, 10]);
+        const maxU = params.max ?? 3;
+        let n;
+        do n = rand(1, d * maxU - 1);
+        while (!params.whole && n % d === 0);
+        const units = Math.ceil(n / d);
+        const S = Math.max(6, Math.round(96 / d)); // one part, in px
+        const U = S * d;
+        const X0 = 14;
+        const W = X0 + Math.max(units, 1) * U + 16;
+        let svg = '';
+        // the unit, cut in d parts
+        svg += `<g data-unit data-w="${U}" data-d="${d}">`;
+        for (let i = 0; i < d; i++)
+          svg += `<rect x="${X0 + i * S}" y="6" width="${S}" height="12" fill="${i % 2 ? '#fde68a' : '#facc15'}" stroke="var(--ct)" stroke-width="1"/>`;
+        svg += `</g><text x="${X0 + U + 6}" y="16" font-size="11" fill="var(--ct)" font-style="italic">u</text>`;
+        // the scale: a tick every part, a long one and a number every unit
+        const y0 = 52;
+        svg += `<line x1="${X0}" y1="${y0}" x2="${X0 + units * U}" y2="${y0}" stroke="var(--ct)" stroke-width="1"/>`;
+        for (let i = 0; i <= units * d; i++) {
+          const x = X0 + i * S;
+          const big = i % d === 0;
+          svg += `<line x1="${x}" y1="${y0 - (big ? 6 : 3)}" x2="${x}" y2="${y0 + (big ? 6 : 3)}" stroke="var(--ct)" stroke-width="${big ? 1.4 : 0.8}"/>`;
+          if (big)
+            svg += `<text x="${x}" y="${y0 + 17}" font-size="10" text-anchor="middle" fill="var(--ct)">${i / d}</text>`;
+        }
+        // AB
+        const xB = X0 + n * S;
+        svg +=
+          `<line data-seg data-w="${n * S}" x1="${X0}" y1="${y0 - 14}" x2="${xB}" y2="${y0 - 14}" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>` +
+          `<text x="${X0}" y="${y0 - 20}" font-size="10" text-anchor="middle" fill="#2563eb" font-weight="700">A</text>` +
+          `<text x="${xB}" y="${y0 - 20}" font-size="10" text-anchor="middle" fill="#2563eb" font-weight="700">B</text>`;
+        const H = y0 + 24;
+        return {
+          type: 'fraction-check',
+          title: 'Quelle est la longueur de AB, avec l’unité u ?',
+          body:
+            `<div style="display:flex;justify-content:center"><svg viewBox="0 0 ${W} ${H}" width="${Math.round(W * 1.8)}" height="${Math.round(H * 1.8)}" style="max-width:100%;height:auto" role="img" aria-label="L’unité u partagée en ${d} parts égales et le segment AB">${svg}</svg></div>` +
+            `<p style="text-align:center">L’unité u est partagée en <strong>${d}</strong> parts égales.</p>`,
+          operation: 'AB',
+          given: [null, String(d)],
+          answers: [`${n}/${d}`],
+        };
+      },
+    },
+
+    // decimauxEgaux: tile-select (CM1–CM2 « nombres décimaux égaux ») — tap every writing equal to a decimal:
+    //   zeros added at the end, a decimal fraction, « entier + fractions » — among the usual traps: a zero slipped
+    //   after the comma (2,05), the comma moved (25, 0,25), the digits swapped, the wrong power of ten (25/100).
+    //   params: decimals (2: the target has 1 or 2 decimals; 3 → up to 3), maxInt (9), count (6)
+    decimauxEgaux: {
+      generate(params = {}) {
+        const frac = (n, d) => `<span class="frac"><span class="fn">${n}</span><span class="fd">${d}</span></span>`;
+        const maxDec = params.decimals ?? 2;
+        const count = params.count ?? 6;
+        const fr = (str) => str.replace('.', ',');
+        for (let tries = 0; tries < 200; tries++) {
+          const k = rand(1, Math.max(1, maxDec - 1)); // decimals of the target, room left for one more zero
+          const a = rand(0, params.maxInt ?? 9);
+          let digits = Array.from({ length: k }, () => rand(0, 9));
+          digits[k - 1] = rand(1, 9);
+          if (k > 1 && digits.every((d) => d === digits[0])) continue;
+          const dec = digits.join('');
+          const target = `${a},${dec}`;
+          const whole = Number(`${a}${dec}`);
+          const P = 10 ** k;
+          const parts = digits.map((d, i) => (d ? frac(d, 10 ** (i + 1)) : null)).filter(Boolean);
+          const right = [
+            `${target}0`,
+            ...(k + 2 <= maxDec + 1 ? [`${target}00`] : []),
+            frac(whole, P),
+            frac(whole * 10, P * 10),
+            ...(a ? [`${a} + ${parts.join(' + ')}`] : []),
+          ];
+          const wrong = [
+            `${a},0${dec}`,
+            fr(String(whole)),
+            frac(whole, P * 10),
+            ...(a ? [`${a} + ${frac(Number(dec), P * 10)}`] : []),
+            ...(k > 1 ? [`${a},${[...dec].reverse().join('')}`] : [`0,${a}${dec}`]),
+          ];
+          const nRight = Math.min(right.length, rand(2, 3));
+          const pick = [
+            ...shuffle(right)
+              .slice(0, nRight)
+              .map((t) => ({ t, ok: true })),
+            ...shuffle(wrong)
+              .slice(0, count - nRight)
+              .map((t) => ({ t, ok: false })),
+          ];
+          if (new Set(pick.map((p) => p.t)).size !== pick.length || pick.length < 4) continue;
+          const order = shuffle(pick);
+          return {
+            type: 'tile-select',
+            title: `Clique sur tous les nombres égaux à <strong>${target}</strong>.`,
+            tiles: order.map((p) => p.t),
+            tileAnswers: order.map((p, i) => (p.ok ? i : -1)).filter((i) => i >= 0),
+          };
+        }
+        throw new Error('decimauxEgaux: no draw');
+      },
+    },
+
+    // placerFractionEgale: number-line (place) — the line is cut in d-ths, the fraction to place is written
+    //   with another denominator: équivalente « Place 6/8 » on a line in quarts (it lands on 3/4), entier
+    //   « Place 12/4 » on a line in quarts from 0 to max (it lands on the whole number 3). Placing it is
+    //   seeing the equality. écrire (fraction-check): « 3 = ?/4 ». params: kind ('équivalente' | 'entier' |
+    //   'écrire'; random among the first two), dens ([2, 3, 4, 5, 6]: the
+    //   line's cuts), max (2: wholes on the line; entier: 3–4)
+    placerFractionEgale: {
+      generate(params = {}) {
+        const kind = params.kind || randItem(['équivalente', 'entier']);
+        const d = randItem(params.dens || [2, 3, 4, 5, 6]);
+        // écrire: « 3 = ?/4 » (fraction-check), one whole is d/d
+        if (kind === 'écrire') {
+          const w = rand(2, params.max ?? 5);
+          return {
+            type: 'fraction-check',
+            title: 'Écris le nombre entier en fraction',
+            operation: String(w),
+            given: [null, String(d)],
+            body: `<p>Rappel\u00a0: 1 = <span class="frac"><span class="fn">${d}</span><span class="fd">${d}</span></span>.</p>`,
+            answers: [`${w * d}/${d}`],
+          };
+        }
+        const PARTS = {
+          2: 'demis',
+          3: 'tiers',
+          4: 'quarts',
+          5: 'cinquièmes',
+          6: 'sixièmes',
+          8: 'huitièmes',
+          10: 'dixièmes',
+        };
+        const max = params.max ?? (kind === 'entier' ? rand(3, 4) : 2);
+        const k = rand(2, kind === 'entier' ? 3 : 4);
+        let n;
+        if (kind === 'entier')
+          n = d * rand(1, max); // a whole number of wholes
+        else
+          do n = rand(1, d * max - 1);
+          while (n % d === 0);
+        return {
+          type: 'number-line',
+          title: `La droite est graduée en ${PARTS[d] || `${d}es`}.`,
+          body:
+            kind === 'entier'
+              ? '<p>Sur quel nombre entier tombe la fraction\u00a0?</p>'
+              : `<p>La fraction n’est pas écrite en ${PARTS[d] || `${d}es`}\u00a0: trouve la fraction égale.</p>`,
+          nl: { mode: 'place', min: 0, max, step: 1, subdivisions: d, value: null, label: 'A' },
+          answers: [`${n * k}/${d * k}`],
+        };
+      },
+    },
+
     // trouverFractionsEgales: « Clique sur les fractions égales à 1/2 » — 6 tiles, 2 or 3 of them n·k / d·k,
     // the others common mistakes: the same number added to both (2/3), only one term multiplied (1/4, 2/2),
     // one term off by 1 (3/4 for 2/4). params: maxDen (24)
@@ -1219,6 +1498,217 @@
 
         return { type: 'true-false', statements };
       },
+    },
+
+    // fractionHistoire: a ± b told as a story (type fraction-op): two children eat a pizza / a chocolate bar
+    //   or walk a path, the drawing is that pizza, bar or path. kind ensemble (two parts: how much
+    //   together? a + b), reste (one part eaten or walked: how much is left? the whole d/d − a),
+    //   encore (a part left, someone eats some more: how much is still left? a − b).
+    //   params: kinds (['ensemble', 'reste', 'encore']), contexts (['pizza', 'chocolat', 'chemin']),
+    //   mode (same | multiple: one denominator a multiple of the other, not for reste), maxDen (10)
+    fractionHistoire: {
+      generate(params = {}) {
+        const kind = randItem(params.kinds || ['ensemble', 'reste', 'encore']);
+        const ctx = randItem(params.contexts || Object.keys(FRAC_STORIES));
+        const S = FRAC_STORIES[ctx];
+        const mode = kind === 'reste' ? 'same' : params.mode || 'same';
+        const maxDen = params.maxDen ?? 10;
+        const [[k1, p1], [k2]] = shuffle(FRAC_KIDS).slice(0, 2);
+        const gcd = (x, y) => (y ? gcd(y, x % y) : x);
+        for (let tries = 0; tries < 500; tries++) {
+          const d = rand(3, maxDen);
+          // multiple: the second denominator divides the first (1/4 and 3/8), the first fraction irreducible
+          const e = mode === 'multiple' ? randItem([2, 3, 4, 5].filter((q) => q < d && d % q === 0)) : d;
+          if (!e) continue;
+          const an = rand(1, d - 1);
+          const bn = rand(1, e - 1);
+          if (mode === 'multiple' && gcd(bn, e) > 1) continue;
+          const B = (bn * d) / e;
+          const W = (x) => `<strong>${x}</strong>`;
+          let story, question, fo;
+          if (kind === 'ensemble') {
+            if (an + B > d) continue;
+            // one walker on a path (morning, afternoon); two children share a pizza or a bar
+            story =
+              ctx === 'chemin'
+                ? `Le matin, ${k1} ${S.did} ${W(fracHtml(an, d))} ${S.of}. L’après-midi, ${p1} ${S.did} ${W(fracHtml(bn, e))} ${S.of}.`
+                : `${k1} ${S.did} ${W(fracHtml(an, d))} ${S.of}. ${k2} ${S.did} ${W(fracHtml(bn, e))} ${S.of}.`;
+            question =
+              ctx === 'chemin'
+                ? `Quelle part du chemin ${k1} a-t-${p1} ${S.done} dans la journée\u00a0?`
+                : `Quelle part ${S.of} ont-ils ${S.done} à eux deux\u00a0?`;
+            fo = { a: `${an}/${d}`, b: `${bn}/${e}`, op: '+' };
+          } else if (kind === 'reste') {
+            story = `${k1} ${S.did} ${W(fracHtml(an, d))} ${S.of}.`;
+            question =
+              ctx === 'chemin'
+                ? `Quelle part du chemin lui reste-t-il à parcourir\u00a0?`
+                : `Quelle part ${S.of} reste-t-il\u00a0?`;
+            fo = { a: `${d}/${d}`, b: `${an}/${d}`, op: '−' };
+          } else {
+            if (an - B < 1) continue;
+            story =
+              ctx === 'chemin'
+                ? `Il reste à ${k1} ${W(fracHtml(an, d))} du chemin à parcourir. ${p1 === 'elle' ? 'Elle' : 'Il'} ${S.did} encore ${W(fracHtml(bn, e))} du chemin.`
+                : `Il reste ${W(fracHtml(an, d))} ${S.of}. ${k2} en ${S.did} ${W(fracHtml(bn, e))}.`;
+            question =
+              ctx === 'chemin'
+                ? 'Quelle part du chemin lui reste-t-il à parcourir\u00a0?'
+                : `Quelle part ${S.of} reste-t-il maintenant\u00a0?`;
+            fo = { a: `${an}/${d}`, b: `${bn}/${e}`, op: '−' };
+          }
+          fo.model = S.model;
+          return {
+            type: 'fraction-op',
+            title: question,
+            // the story is the statement: read at full size (the type shows its body small and grey)
+            body:
+              '<div class="text-lg text-content-default">' +
+              `<p><span aria-hidden="true">${S.emoji}</span> ${story}</p>` +
+              (kind === 'reste' ? `<p>Le tout, c’est ${fracHtml(d, d)} ${S.of}.</p>` : '') +
+              '</div>',
+            fo,
+          };
+        }
+        throw new Error('fractionHistoire: no story');
+      },
+    },
+  };
+
+  // encadrerFraction (CM2, bounding): « ? < 17/5 < ? » between two consecutive whole numbers; the fraction
+  // is never whole. params: dens ([2, 3, 4, 5, 6, 8, 10]), maxWhole (9)
+  generators.encadrerFraction = {
+    generate(params = {}) {
+      const d = randItem([].concat(params.dens ?? [2, 3, 4, 5, 6, 8, 10]));
+      const whole = rand(1, params.maxWhole ?? 9);
+      const n = whole * d + rand(1, d - 1);
+      return {
+        type: 'bounding',
+        title: 'Entre quels nombres entiers\u00a0?',
+        body: `Combien d’unités entières dans ${n}/${d}\u00a0? Pense à ${d}/${d} = 1.`,
+        bounding: { number: `${n}/${d}`, answers: [String(whole), String(whole + 1)] },
+      };
+    },
+  };
+
+  // placerFractionDroite (CM2, number-line place): a fraction above 1 — written n/d or « entier + fraction »
+  // (« 2 + 1/3 ») — on a line from 0 to `max` cut in d-ths. params: dens ([2, 3, 4, 5, 6]), max (4), mixed
+  // (0.5: how often it is written entier + fraction)
+  generators.placerFractionDroite = {
+    generate(params = {}) {
+      const d = randItem([].concat(params.dens ?? [2, 3, 4, 5, 6]));
+      const max = params.max ?? 4;
+      let n;
+      do n = rand(d + 1, max * d - 1);
+      while (n % d === 0);
+      const mixed = Math.random() < (params.mixed ?? 0.5);
+      const shown = mixed ? `${Math.floor(n / d)} + ${n % d}/${d}` : `${n}/${d}`;
+      return {
+        type: 'number-line',
+        title: `Place ${shown} sur la droite graduée.`,
+        body: `<p>Chaque unité est partagée en ${d} parts égales.</p>`,
+        nl: { mode: 'place', min: 0, max, step: 1, subdivisions: d, value: null, label: 'A' },
+        answers: [`${n}/${d}`],
+      };
+    },
+  };
+
+  // droiteDecimaux (CM2, number-line): decimals on a line. precision dixiemes: a line from k to k + 2, only
+  // the whole numbers written, each unit cut in 10; centiemes: a zoom from 2,3 to 2,4 cut in 10; milliemes:
+  // from 1,25 to 1,26 cut in 10. mode read (the number at point A), place (tap where it goes), estimate (a
+  // line with its two ends only, from 0 to 1 or 0 to 10: tap roughly). params: precision, mode (or lists)
+  const dec = (v, k) => String(Math.round(v * 10 ** k) / 10 ** k).replace('.', ',');
+  generators.droiteDecimaux = {
+    generate(params = {}) {
+      const mode = randItem([].concat(params.mode ?? ['read', 'place']));
+      if (mode === 'estimate') {
+        const big = Math.random() < 0.5;
+        const max = big ? 10 : 1;
+        const value = big ? randItem([2.5, 7.5, 5, 1.5, 8.5, 3.5]) : randItem([0.5, 0.25, 0.75, 0.1, 0.9, 0.2, 0.8]);
+        const shown = dec(value, 2);
+        return {
+          type: 'number-line',
+          title: `Place ${shown} à peu près.`,
+          body: '<p>Seuls les deux bouts sont écrits\u00a0: pense au milieu, au quart…</p>',
+          nl: {
+            mode: 'estimate',
+            min: 0,
+            max,
+            step: max,
+            subdivisions: 0,
+            value: null,
+            label: 'A',
+            tolerance: max * 0.05,
+          },
+          answers: [shown],
+        };
+      }
+      const precision = randItem([].concat(params.precision ?? ['dixiemes', 'centiemes', 'milliemes']));
+      let min;
+      let max;
+      let step;
+      let value;
+      let k;
+      if (precision === 'dixiemes') {
+        min = rand(0, 8);
+        max = min + 2;
+        step = 1;
+        k = 1;
+        do value = min + rand(1, 19) / 10;
+        while (Number.isInteger(Math.round(value * 10) / 10));
+      } else if (precision === 'centiemes') {
+        min = rand(0, 99) / 10;
+        max = min + 0.1;
+        step = 0.1;
+        k = 2;
+        value = min + rand(1, 9) / 100;
+      } else {
+        min = rand(0, 999) / 100;
+        max = min + 0.01;
+        step = 0.01;
+        k = 3;
+        value = min + rand(1, 9) / 1000;
+      }
+      const r = (x) => Math.round(x * 1e6) / 1e6;
+      const shown = dec(value, k);
+      return {
+        type: 'number-line',
+        title: mode === 'read' ? 'Quel nombre le point A indique-t-il\u00a0?' : `Place ${shown} sur la droite graduée.`,
+        body:
+          precision === 'dixiemes'
+            ? '<p>Chaque unité est partagée en 10 parts égales.</p>'
+            : `<p>Entre ${dec(min, k - 1)} et ${dec(max, k - 1)}, la droite est partagée en 10 parts égales.</p>`,
+        nl: {
+          mode,
+          min: r(min),
+          max: r(max),
+          step,
+          subdivisions: 10,
+          value: mode === 'read' ? r(value) : null,
+          label: 'A',
+        },
+        answers: [shown],
+      };
+    },
+  };
+
+  // droiteFractionsLire (CM2, number-line read): which fraction is point A? A line from 0 to `max`, each
+  // unit cut in d; the answer in d-ths (« 7/4 »), below or above 1. params: dens ([2, 3, 4, 5, 6, 8, 10]), max (3)
+  const NAMES = { 2: 'demis', 3: 'tiers', 4: 'quarts', 5: 'cinquièmes', 6: 'sixièmes', 8: 'huitièmes', 10: 'dixièmes' };
+  generators.droiteFractionsLire = {
+    generate(params = {}) {
+      const d = randItem([].concat(params.dens ?? [2, 3, 4, 5, 6, 8, 10]));
+      const max = params.max ?? 3;
+      let n;
+      do n = rand(1, max * d - 1);
+      while (n % d === 0);
+      return {
+        type: 'number-line',
+        title: 'Quelle fraction est au point A\u00a0?',
+        body: `<p>Chaque unité est partagée en ${d} parts égales\u00a0: écris la fraction en ${NAMES[d] || `${d}es`}.</p>`,
+        nl: { mode: 'read', min: 0, max, step: 1, subdivisions: d, value: n / d, label: 'A' },
+        answers: [`${n}/${d}`],
+      };
     },
   };
 

@@ -1,6 +1,6 @@
 ---
 type: mcq
-title: "Le piège du capitaine"
+title: "Lis bien le problème"
 answer: "8 élèves"
 choices:
   - "8 élèves"

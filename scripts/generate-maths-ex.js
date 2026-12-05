@@ -101,6 +101,8 @@ const TYPE_CHOICES = [
     value: 'target-blocks',
   },
   { name: 'dice-game       — Jeu de dés : Ferme la boîte', value: 'dice-game' },
+  { name: 'report-cotes    — Périmètre au compas : reporter les côtés', value: 'report-cotes' },
+  { name: 'story-steps     — Histoire en étapes (sans nombres, trouver la question)', value: 'story-steps' },
   {
     name: 'hundred-board   — Tableau des nombres : nombre mystère, déplacements, morceaux, motifs',
     value: 'hundred-board',
@@ -147,6 +149,8 @@ const TEMPLATES = {
   'broken-calc': 'target: 47\nbroken: ["7"]\nops: ["+", "−"]',
   'strategy-game': 'kind: course\ntotal: 20\nmoves: [1, 2]\nsmart: 1',
   'dice-game': 'generator: fermeLaBoite\nparams:\n  tiles: 9\n  oneDie: true',
+  'report-cotes': 'generator: reporterCotes\nparams:\n  mode: comparer',
+  'story-steps': 'generator: histoireSansNombres\nparams:\n  max: 100',
   'hundred-board': 'generator: tableauNombres\nparams:\n  mode: find\n  clues: [[dizaines, unites]]',
   'target-blocks': 'generator: blocsCibles\nparams:\n  layout: deux\n  values: [1, 9]',
   tangram: 'generator: tangramFigure\nparams:\n  figures: [bateau, maison]',

@@ -2,7 +2,7 @@
 type: number-check
 title: Les faces
 generator: compterSolide
-repeat: 3
+repeat: 2
 params:
   solids: [cube, pave, pyramide]
   ask: [faces]

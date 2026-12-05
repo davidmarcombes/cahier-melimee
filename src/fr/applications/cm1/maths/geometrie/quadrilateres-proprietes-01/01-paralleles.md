@@ -2,7 +2,7 @@
 type: mcq
 title: Côtés parallèles
 generator: proprietesFigure
-repeat: 4
+repeat: 3
 params:
   ask: paralleles
 ---

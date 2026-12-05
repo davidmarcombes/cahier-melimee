@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: arrondirGrandNombre
-repeat: 10
+repeat: 6
 params:
   places: [millier, dizaine de mille, centaine de mille, million]
   minDigits: 6

@@ -1,0 +1,59 @@
+{# Probability tree (« arbre des issues ») — an experiment in two steps drawn as a tree (pt.svg, from
+   arbreSvg in generators/donnees.js); buttons are laid over it from pt.view (viewBox coordinates).
+   fill: tap a « ? », then an outcome in the palette (pt.palette per stage); pick: tap the issues that fit
+   (pt.answers). Checked by probTreeOk in player.js #}
+<div x-show="cur.type === 'prob-tree'" class="bg-surface-subtle rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-4 sm:p-6 mb-8">
+  <div class="prose prose-sm sm:prose-base dark:prose-invert text-center max-w-none mb-3 text-content-default" x-show="cur.body" x-html="cur.body"></div>
+
+  <template x-if="cur.type === 'prob-tree' && cur.pt">
+    <div class="select-none">
+      {# phones: also kept short enough for the statement and Vérifier to fit (--ptr: width / height) #}
+      <div class="js-pt mx-auto bg-white dark:bg-slate-800 rounded-xl p-1 w-[min(100%,var(--ptw))] max-sm:w-[min(100%,var(--ptw),max(220px,calc((100svh-620px)*var(--ptr))))]"
+           :style="'--ptw:' + (cur.pt.view.px || 340) + 'px;--ptr:' + (cur.pt.view.w / cur.pt.view.h)">
+        {# overlays are placed in % of this box: the SVG's own, inside the padding #}
+        <div class="relative">
+        <div x-html="cur.pt.svg"></div>
+        {# pick: one button over each issue row (leaf + issue) #}
+        <template x-for="n in (cur.pt.mode === 'pick' ? ptLeaves : [])" :key="'pl' + n.k">
+          <button type="button" @click="ptTap(n.k)" :disabled="solved"
+            class="js-pt-leaf absolute rounded-lg border-[3px] transition-colors"
+            :style="ptBox(n, true)"
+            :class="ptErrors.includes(n.k) ? 'border-red-500 bg-red-500/15'
+                    : solved && cur.pt.answers.includes(n.k) ? 'border-green-500 bg-green-500/15'
+                    : ptSel.includes(n.k) ? 'border-primary-500 bg-primary-500/20'
+                    : 'border-transparent hover:border-primary-300'"
+            :aria-pressed="ptSel.includes(n.k)"
+            :aria-label="'Issue ' + (ptLeaves.indexOf(n) + 1)"></button>
+        </template>
+        {# fill: one button over each blank #}
+        <template x-for="n in (cur.pt.mode === 'fill' ? ptBlanks : [])" :key="'pb' + n.k">
+          <button type="button" @click="ptTap(n.k)" :disabled="solved"
+            class="js-pt-blank absolute rounded-full border-[3px]"
+            :style="ptBox(n, false)"
+            :class="[ptErrors.includes(n.k) ? 'border-red-500' : ptActive === n.k ? 'border-primary-500 bg-primary-500/20' : solved ? 'border-green-500' : 'border-transparent',
+                     ptFill[n.k] !== undefined ? 'bg-white dark:bg-slate-800' : '']"
+            :aria-label="ptFill[n.k] === undefined ? 'Case vide' : 'Case : ' + ptFill[n.k]"
+            x-html="ptGlyph(n)"></button>
+        </template>
+        </div>
+      </div>
+
+      {# fill: the outcomes of the stage of the « ? » chosen (space kept: no jump) #}
+      <div x-show="cur.pt.mode === 'fill'" class="flex items-center justify-center gap-3 h-16 mt-2">
+        <template x-for="p in ptPalette" :key="'pp' + p.o">
+          <button type="button" @click="ptChoose(p.o)" :disabled="solved"
+            class="js-pt-choice w-12 h-12 rounded-full border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 p-1 hover:border-primary-400 active:scale-95"
+            x-html="p.html"></button>
+        </template>
+        <span x-show="!ptPalette.length && !solved" class="text-sm text-content-subtle">Touche un <strong>?</strong> de l’arbre.</span>
+      </div>
+
+      <button type="button" @click="check()" :disabled="solved || !ptReady"
+        class="w-full mt-3 px-6 py-3 text-lg font-bold rounded-xl transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+        :class="solved ? 'bg-green-500 text-white' : 'bg-primary-500 text-white hover:bg-primary-600 shadow-md'">
+        <span x-show="!solved">Vérifier</span>
+        <span x-show="solved">Bravo !</span>
+      </button>
+    </div>
+  </template>
+</div>

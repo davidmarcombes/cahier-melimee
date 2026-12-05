@@ -2,7 +2,7 @@
 type: number-check
 title: "Convertis."
 generator: convertirMesure
-repeat: 6
+repeat: 3
 params:
   family: masses
   units: [t, kg, g, mg]

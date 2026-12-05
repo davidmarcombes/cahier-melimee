@@ -2,7 +2,7 @@
 type: mcq
 title: Quel est ce solide ?
 generator: nommerSolide
-repeat: 3
+repeat: 1
 params:
   ask: nom
 ---

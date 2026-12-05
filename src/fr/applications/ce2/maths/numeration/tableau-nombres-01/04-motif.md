@@ -2,7 +2,7 @@
 type: hundred-board
 title: "Colorie le motif"
 generator: tableauNombres
-repeat: 2
+repeat: 1
 params:
   mode: color
   start: [101, 201, 301, 401, 501, 601, 701, 801, 901]

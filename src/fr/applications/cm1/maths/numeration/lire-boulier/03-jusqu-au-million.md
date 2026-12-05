@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: lireAbacus
-repeat: 8
+repeat: 2
 params:
   minDigits: 5
   maxDigits: 7

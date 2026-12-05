@@ -1,7 +1,7 @@
 ---
 type: checkbox
 generator: decompoFraction
-repeat: 8
+repeat: 3
 params:
   withZeros: true
 ---

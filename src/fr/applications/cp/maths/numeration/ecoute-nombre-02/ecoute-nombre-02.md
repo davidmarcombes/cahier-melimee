@@ -2,7 +2,7 @@
 type: mcq
 title: "Clique sur le nombre que tu entends."
 generator: ecouteNombre
-repeat: 8
+repeat: 6
 params:
   min: 60
   max: 99

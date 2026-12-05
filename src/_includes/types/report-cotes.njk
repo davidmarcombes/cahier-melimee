@@ -1,0 +1,30 @@
+{# report-cotes — perimeters « sans règle, au compas »: tap each side of a figure, it is carried onto the figure's line
+   (sides end to end). comparer: two figures, then A / B / the same · mesurer: one figure, then a ruler under its line
+   and the perimeter in cm. Data: rc = { mode, k (px per cm), figs[] { name, pts[] (vertices, in cm) }, answer } #}
+<div x-show="cur.type === 'report-cotes'" class="mb-6">
+  <template x-if="cur.rc">
+    <div class="space-y-3">
+      <div class="js-rc bg-surface-subtle rounded-2xl border border-slate-200 dark:border-slate-700 p-2 sm:p-3 text-content-default" @click="rcTap($event)" x-html="rcSvg"></div>
+      <div class="flex items-center justify-center gap-3" x-show="!rcAllDone">
+        <p class="text-sm sm:text-base text-content-subtle">Touche chaque côté pour le reporter sur la ligne.</p>
+        <button type="button" @click="rcReset()" :disabled="solved" class="px-3 py-1.5 rounded-lg border-2 border-slate-200 dark:border-slate-600 text-sm font-semibold text-content-default">↶ Recommencer</button>
+      </div>
+      <template x-if="rcAllDone && cur.rc.mode === 'comparer'">
+        <div class="grid grid-cols-3 gap-2">
+          <template x-for="c in [['A', 'A est plus long'], ['B', 'B est plus long'], ['=', 'Les mêmes']]" :key="c[0]">
+            <button type="button" @click="rcChoose(c[0])" :disabled="solved" class="js-rc-choice px-2 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-surface-subtle text-content-default font-semibold text-base hover:border-primary-400" x-text="c[1]"></button>
+          </template>
+        </div>
+      </template>
+      <template x-if="rcAllDone && cur.rc.mode === 'mesurer'">
+        <div class="flex items-center gap-3">
+          <input type="text" inputmode="numeric" x-model="rcInput" @keydown.enter="check()" :disabled="solved" placeholder="Le périmètre…" aria-label="Le périmètre en centimètres"
+            class="js-rc-input flex-1 min-w-0 px-4 py-3 text-lg border-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 bg-surface-subtle text-content-default border-slate-200 dark:border-slate-700" />
+          <span class="text-base font-semibold text-content-subtle">cm</span>
+          <button type="button" @click="check()" :disabled="solved || !String(rcInput).trim()"
+            class="px-6 py-3 text-lg font-bold rounded-xl bg-primary-500 text-white hover:bg-primary-600 shadow-md transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">Vérifier</button>
+        </div>
+      </template>
+    </div>
+  </template>
+</div>

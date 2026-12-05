@@ -2,7 +2,7 @@
 type: mcq
 title: "Position d'un chiffre"
 generator: positionChiffre
-repeat: 8
+repeat: 3
 params:
   count: 3
   positions:

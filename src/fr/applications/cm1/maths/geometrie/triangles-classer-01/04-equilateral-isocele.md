@@ -2,7 +2,7 @@
 type: tile-select
 title: Isocèles, équilatéraux compris
 generator: trouverFormes
-repeat: 2
+repeat: 1
 params:
   target: triangleIsocele
   inclusive: true

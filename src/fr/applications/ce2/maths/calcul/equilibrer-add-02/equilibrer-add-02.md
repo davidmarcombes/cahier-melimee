@@ -2,7 +2,7 @@
 type: number-check
 title: "Complète l'équation."
 generator: equilibrerOp
-repeat: 12
+repeat: 6
 params:
   op: add
   maxA: 80

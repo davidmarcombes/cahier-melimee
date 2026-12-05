@@ -1,0 +1,46 @@
+// Bar models of the reference problems page (src/fr/problemes-de-reference.md)
+module.exports = {
+  reunir: {
+    mode: 'part-whole',
+    whole: '?',
+    parts: [12, 7],
+    partLabels: ['rouges', 'bleues'],
+    wholeLabel: 'Toutes les billes',
+    answer: 19,
+  },
+  changer: {
+    mode: 'part-whole',
+    whole: '?',
+    parts: [15, 6],
+    partLabels: ['au début', 'gagnées'],
+    wholeLabel: 'À la fin',
+    answer: 21,
+  },
+  comparer: {
+    mode: 'comparison',
+    ref: 10,
+    compared: '?',
+    diff: 3,
+    diffLabel: '3 de plus',
+    refLabel: 'Léa',
+    compLabel: 'Paul',
+    answer: 13,
+  },
+  groupes: { mode: 'part-whole', whole: '?', parts: [6, 6, 6, 6], wholeLabel: 'Les 4 sachets', answer: 24 },
+  partage: {
+    mode: 'part-whole',
+    whole: 24,
+    parts: ['?', '?', '?', '?'],
+    wholeLabel: '24 billes pour 4 amis',
+    answer: 6,
+  },
+  combien: { mode: 'part-whole', whole: 24, parts: [6, 6, 6, 6], wholeLabel: '24 billes, 6 par sachet', answer: 24 },
+  fois: {
+    mode: 'part-whole',
+    whole: '?',
+    parts: [6, 6, 6],
+    partLabels: ['comme Léa', 'comme Léa', 'comme Léa'],
+    wholeLabel: 'Tom',
+    answer: 18,
+  },
+};

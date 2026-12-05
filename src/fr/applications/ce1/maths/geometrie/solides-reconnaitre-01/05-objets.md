@@ -2,7 +2,7 @@
 type: mcq
 title: Objets et solides
 generator: nommerSolide
-repeat: 3
+repeat: 1
 params:
   ask: objet
 ---

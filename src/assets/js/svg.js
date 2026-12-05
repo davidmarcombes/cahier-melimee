@@ -167,6 +167,9 @@ function decoupeSvg(kind, pieces, total, piece, emoji = '🌳') {
   return `<svg viewBox="0 0 ${W + 2 * X} ${yb + 20}" width="${W + 2 * X}" style="max-width:100%;height:auto" role="img" aria-label="${kind === 'intervalles' ? 'Allée' : 'Découpage'}">${s}</svg>`;
 }
 
+// Lengths to compare: one bar per object (emoji on the left). `start` (optional, same unit as `length`)
+// shifts a bar to the right, so the bars no longer start at the same point (GS « longueurs proches »):
+// the dashed start line is drawn only when they all start together.
 function longueursSvg(objects) {
   if (!Array.isArray(objects) || objects.length < 2 || objects.length > 3) {
     throw new TypeError('longueursSvg expects two or three objects');
@@ -179,22 +182,28 @@ function longueursSvg(objects) {
   const colors = ['var(--p)', 'var(--a)', 'var(--green)'];
   const x0 = 78;
   const rowHeight = 64;
-  const maxLength = Math.max(...objects.map((object) => Number(object.length)));
+  const startOf = (object) => Math.max(0, Number(object.start) || 0);
+  const together = objects.every((object) => !startOf(object));
+  const maxEnd = Math.max(...objects.map((object) => startOf(object) + Number(object.length)));
   const content = objects
     .map((object, index) => {
       const y = 35 + index * rowHeight;
-      const x1 = x0 + (Number(object.length) / maxLength) * 270;
+      const xs = x0 + (startOf(object) / maxEnd) * 270;
+      const x1 = xs + (Number(object.length) / maxEnd) * 270;
       const color = colors[index];
       return `<text x="35" y="${y + 9}" text-anchor="middle" font-size="28">${object.emoji}</text>
-        <line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="${color}" stroke-width="14" stroke-linecap="round"/>
-        <line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="var(--sf)" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/>`;
+        <line x1="${xs}" y1="${y}" x2="${x1}" y2="${y}" stroke="${color}" stroke-width="14" stroke-linecap="round"/>
+        <line x1="${xs}" y1="${y}" x2="${x1}" y2="${y}" stroke="var(--sf)" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/>`;
     })
     .join('');
   const height = objects.length * rowHeight + 8;
+  const startLine = together
+    ? `<line x1="${x0}" y1="15" x2="${x0}" y2="${height - 8}" stroke="var(--cs)" stroke-opacity=".4" stroke-dasharray="3 4"/>`
+    : '';
   return SVG.tag(
     380,
     height,
-    `<line x1="${x0}" y1="15" x2="${x0}" y2="${height - 8}" stroke="var(--cs)" stroke-opacity=".4" stroke-dasharray="3 4"/>${content}`,
+    `${startLine}${content}`,
     'role="img" aria-label="Longueurs des objets" style="max-width:100%;height:auto"'
   );
 }
@@ -1343,7 +1352,7 @@ function thermometerExerciseSvg(r) {
   const GRAY = '#94a3b8';
   const DARK = '#334155';
 
-  let s = `<svg viewBox="0 0 ${SVG_W} ${SVG_H}" width="${SVG_W}" height="${SVG_H}" class="mx-auto" style="max-height:460px;width:auto">`;
+  let s = `<svg viewBox="0 0 ${SVG_W} ${SVG_H}" width="${SVG_W}" height="${SVG_H}" class="mx-auto" style="max-height:min(460px,46vh);width:auto">`;
 
   // Bulb fill (always red)
   s += `<circle cx="${CX}" cy="${BULB_CY}" r="${BULB_R}" fill="${RED}"/>`;
@@ -1410,6 +1419,44 @@ function numberLineSvg(nl) {
     s += `<polygon points="${PAD + W + 15},${LY} ${PAD + W + 5},${LY - 6} ${PAD + W + 5},${LY + 6}" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>`;
   }
 
+  // Format helper (French thin space for thousands)
+  const formatVal = (val) =>
+    Number.isInteger(val)
+      ? Math.abs(val) >= 1000
+        ? String(val).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')
+        : String(val)
+      : String(Math.round(val * 1000) / 1000).replace('.', ',');
+
+  // Compute label stride to prevent horizontal overlapping
+  const numSteps = Math.max(1, Math.round(range / step));
+  const stepPx = W / numSteps;
+
+  let stride = 1;
+  let maxLabelLen = 0;
+  if (!est) {
+    for (let v = min; v <= max + 1e-9; v = Math.round((v + step) * 1e9) / 1e9) {
+      const len = formatVal(v).length;
+      if (len > maxLabelLen) maxLabelLen = len;
+    }
+    const neededPx = maxLabelLen * 7.5 + 8;
+    if (stepPx < neededPx) {
+      const minStride = Math.ceil(neededPx / stepPx);
+      const candidates = [2, 5, 10];
+      const found = candidates.find((c) => c >= minStride && numSteps % c === 0);
+      if (found) {
+        stride = found;
+      } else {
+        stride = numSteps;
+        for (let d = minStride; d < numSteps; d++) {
+          if (numSteps % d === 0) {
+            stride = d;
+            break;
+          }
+        }
+      }
+    }
+  }
+
   // Major ticks and labels
   for (let v = min, i = 0; v <= max + 1e-9; v = Math.round((v + step) * 1e9) / 1e9, i++) {
     const x = PAD + (v - min) * uw;
@@ -1418,10 +1465,13 @@ function numberLineSvg(nl) {
       est && end
         ? `<line x1="${x}" y1="${LY - 12}" x2="${x}" y2="${LY + 12}" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>`
         : `<line x1="${x}" y1="${LY - 10}" x2="${x}" y2="${LY + 7}" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>`;
-    const lbl = Number.isInteger(v) ? String(v) : String(Math.round(v * 1000) / 1000).replace('.', ',');
+    const lbl = formatVal(v);
+    const isLabel = (!est && (i % stride === 0 || end)) || (est && end);
     // Estimate mode: inner ticks stay as landmarks, only the two ends carry a number (bigger: only two of them)
-    if (!est || end)
-      s += `<text x="${x}" y="${est ? LY + 28 : LY + 24}" text-anchor="middle" fill="currentColor" font-size="${est ? 16 : 14}" font-weight="700">${lbl}</text>`;
+    if (isLabel) {
+      const fs = est ? 16 : maxLabelLen > 5 ? 12 : 14;
+      s += `<text x="${x}" y="${est ? LY + 28 : LY + 24}" text-anchor="middle" fill="currentColor" font-size="${fs}" font-weight="700">${lbl}</text>`;
+    }
 
     // Minor ticks (subdivisions) between this major tick and the next
     if (subs > 0 && v < max - 1e-9) {

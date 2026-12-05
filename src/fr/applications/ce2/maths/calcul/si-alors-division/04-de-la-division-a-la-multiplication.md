@@ -2,7 +2,7 @@
 type: number-check
 title: "Si… alors…"
 generator: siAlorsDivision
-repeat: 8
+repeat: 1
 params:
   mode: mult
 ---

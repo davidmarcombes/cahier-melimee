@@ -8,5 +8,5 @@ params:
   min: 4
   max: 9
   scatter: true
-repeat: 3
+repeat: 1
 ---

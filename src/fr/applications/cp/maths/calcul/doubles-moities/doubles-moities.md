@@ -2,7 +2,7 @@
 type: number-check
 title: "Double ou moitié"
 generator: "doublesMoities"
-repeat: 10
+repeat: 6
 params:
   min: 1
   max: 10

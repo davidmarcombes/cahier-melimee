@@ -6,7 +6,7 @@ params:
   task: shape
   shapes: [carre, triangleRectangle]
   ask: area
-repeat: 2
+repeat: 1
 ---
 
 L’aire, c’est le nombre de carreaux à l’intérieur de la figure. Un triangle rectangle est la moitié d’un rectangle.

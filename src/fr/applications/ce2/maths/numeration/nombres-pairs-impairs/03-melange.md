@@ -2,7 +2,7 @@
 type: checkbox
 title: "Pairs ou impairs ?"
 generator: nombresPairsImpairs
-repeat: 5
+repeat: 2
 params:
   mode: alterne
   min: 2

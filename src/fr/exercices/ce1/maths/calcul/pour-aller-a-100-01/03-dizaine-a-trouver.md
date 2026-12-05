@@ -1,7 +1,7 @@
 ---
 type: jump-line
 generator: compterEnAvancant
-repeat: 3
+repeat: 1
 params:
   kind: nombre
   target: 100

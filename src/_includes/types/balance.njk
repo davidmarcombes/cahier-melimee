@@ -1,0 +1,50 @@
+{# balance — a Roberval balance: the object on the left pan, tap the weights to put them on the right pan (tap
+   again to take one off); the beam tilts until both sides weigh the same, then write the mass.
+   State and check: manipulations.js (blSum, blTilt, blToggle) #}
+<div x-show="cur.type === 'balance'" class="bg-surface-subtle rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-4 sm:p-6 mb-8">
+  <div x-show="cur.body" x-html="cur.body" class="prose prose-sm sm:prose-base dark:prose-invert text-center max-w-none mb-2 text-content-default"></div>
+  <template x-if="cur.type === 'balance' && cur.bl">
+    <div class="flex flex-col items-center gap-3 select-none">
+      <svg viewBox="0 0 320 170" class="js-bl w-full max-w-[22rem] max-sm:max-h-[9.5rem] text-content-default" role="img"
+           :aria-label="blTilt === 0 ? 'La balance est en équilibre' : blTilt < 0 ? 'Le côté de l’objet est plus lourd' : 'Le côté des masses est plus lourd'">
+        <rect x="140" y="150" width="40" height="10" rx="3" fill="currentColor" opacity="0.5"/>
+        <path d="M152 150 L160 62 L168 150 Z" fill="currentColor" opacity="0.45"/>
+        <g :style="'transform: rotate(' + blTilt + 'deg); transform-origin: 160px 62px; transition: transform .4s'">
+          <rect x="40" y="58" width="240" height="8" rx="4" fill="currentColor" opacity="0.75"/>
+          <circle cx="160" cy="62" r="7" fill="#f59e0b"/>
+          {# pans hang from the beam ends; counter-rotated so they stay level #}
+          <g :style="'transform: rotate(' + (-blTilt) + 'deg); transform-origin: 48px 62px; transition: transform .4s'">
+            <path d="M48 62 L18 112 M48 62 L78 112" stroke="currentColor" stroke-width="1.5" opacity="0.6"/>
+            <path d="M8 112 L88 112 Q48 136 8 112 Z" fill="#cbd5e1" stroke="currentColor" stroke-width="1.5"/>
+            <text x="48" y="108" text-anchor="middle" font-size="40" x-text="cur.bl.emoji"></text>
+          </g>
+          <g :style="'transform: rotate(' + (-blTilt) + 'deg); transform-origin: 272px 62px; transition: transform .4s'">
+            <path d="M272 62 L242 112 M272 62 L302 112" stroke="currentColor" stroke-width="1.5" opacity="0.6"/>
+            <path d="M232 112 L312 112 Q272 136 232 112 Z" fill="#cbd5e1" stroke="currentColor" stroke-width="1.5"/>
+            <g x-html="blPanSvg"></g>
+          </g>
+        </g>
+      </svg>
+      <p class="text-sm font-semibold text-content-subtle text-center" x-text="blOn.length ? 'Sur le plateau : ' + blOn.map((i) => cur.bl.labels[i]).join(' + ') : 'Touche les masses à poser sur le plateau, jusqu’à l’équilibre.'"></p>
+      <div class="flex flex-wrap justify-center gap-1.5 sm:gap-2">
+        <template x-for="(w, i) in cur.bl.weights" :key="'w' + i">
+          <button type="button" @click="blToggle(i)" :disabled="solved"
+            class="js-bl-weight h-11 min-w-[3.5rem] px-2 rounded-lg border-2 font-bold text-sm sm:text-base"
+            :class="blOn.includes(i) ? 'border-primary-500 bg-primary-100 dark:bg-primary-900/40 text-primary-800 dark:text-primary-200' : 'border-slate-400 bg-slate-200 dark:bg-slate-700 text-content-default'"
+            :aria-pressed="blOn.includes(i)" x-text="cur.bl.labels[i]"></button>
+        </template>
+      </div>
+      <label class="flex items-center gap-2 text-lg font-semibold text-content-default">
+        <span x-text="cur.bl.ask"></span>
+        <input type="text" inputmode="numeric" autocomplete="off" x-model="blInput" @input="blHint = ''" @keydown.enter="check()" :disabled="solved" class="w-24 h-11 text-xl text-center rounded-xl border-2 border-slate-300 dark:border-slate-600 font-bold bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+        <span>g</span>
+      </label>
+      <button type="button" @click="check()" :disabled="solved || !blInput.trim()"
+        class="w-full px-6 py-3 text-lg font-bold rounded-xl transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+        :class="solved ? 'bg-green-500 text-white' : 'bg-primary-500 text-white hover:bg-primary-600 shadow-md'">
+        <span x-show="!solved">Vérifier</span>
+        <span x-show="solved">Bravo !</span>
+      </button>
+    </div>
+  </template>
+</div>

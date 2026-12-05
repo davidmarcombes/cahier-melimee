@@ -2,7 +2,7 @@
 type: true-false
 title: "Vrai ou faux ? — multiplications"
 generator: vraiFauxOps
-repeat: 5
+repeat: 3
 params:
   ops: ['×']
   maxFactor: 9

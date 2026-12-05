@@ -2,7 +2,7 @@
 type: compare
 title: "Compare les décimaux"
 generator: "comparerDecimaux"
-repeat: 10
+repeat: 6
 params:
   decimals: 1
   max: 9

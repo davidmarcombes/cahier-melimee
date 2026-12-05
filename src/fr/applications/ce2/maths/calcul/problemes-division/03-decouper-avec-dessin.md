@@ -2,7 +2,7 @@
 type: number-check
 title: "Découper en morceaux égaux"
 generator: problemesDivision
-repeat: 6
+repeat: 1
 params:
   mode: coupe
   ask: longueur

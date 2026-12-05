@@ -2,7 +2,7 @@
 type: tri-arith
 title: "Complète le triangle."
 generator: triArith
-repeat: 8
+repeat: 3
 params:
   mode: medium
   min: 1

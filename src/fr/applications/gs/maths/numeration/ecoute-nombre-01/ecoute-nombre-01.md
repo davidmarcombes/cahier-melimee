@@ -2,7 +2,7 @@
 type: mcq
 title: ""
 generator: ecouteNombre
-repeat: 8
+repeat: 6
 params:
   max: 10
   title: ""

@@ -1,6 +1,6 @@
 ---
 type: mcq
-title: "Le piège du capitaine"
+title: "Lis bien le problème"
 answer: "23 billes"
 choices:
   - "23 billes"

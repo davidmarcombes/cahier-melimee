@@ -6,7 +6,7 @@ params:
   target: carre
   turn: all
   near: true
-repeat: 3
+repeat: 2
 ---
 
 Attention aux figures qui ressemblent à un carré : regarde les angles et les côtés.

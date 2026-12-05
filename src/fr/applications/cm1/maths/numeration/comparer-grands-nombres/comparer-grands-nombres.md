@@ -2,7 +2,7 @@
 type: tile-select
 title: "Compare les grands nombres"
 generator: "comparerNombres"
-repeat: 10
+repeat: 6
 params:
   min: 1000
   max: 999999

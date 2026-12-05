@@ -4,7 +4,7 @@ title: "Trouve la partie"
 generator: fractionQuantite
 params:
   mode: find-part
-repeat: 10
+repeat: 6
 ---
 
 Calcule la fraction de la quantité indiquée.

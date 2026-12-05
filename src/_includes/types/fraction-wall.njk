@@ -1,0 +1,84 @@
+{# Fraction wall (« mur de fractions ») — tap pieces 1/den (drawn at their true length) to fill the track under
+   the target bar n/d exactly; tap a laid piece to take it back. fw: { target: "n/d", pieces: [den…], use, kinds,
+   fewest, askDen } — fractionWall / fractionWallOk in player.js #}
+<div x-show="cur.type === 'fraction-wall'" class="bg-surface-subtle rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-4 sm:p-6 mb-8">
+  <div class="prose dark:prose-invert text-center max-w-none mb-4 text-content-default" x-show="cur.body" x-html="cur.body"></div>
+
+  <template x-if="fwView">
+    <div class="space-y-2 select-none">
+      {# The whole: 1 #}
+      <div class="flex items-center gap-2">
+        <span class="w-12 shrink-0 text-right font-extrabold text-content-default">1</span>
+        <div class="flex-1 h-9 rounded-md border-2 border-slate-500 dark:border-slate-400 bg-slate-200 dark:bg-slate-700"></div>
+      </div>
+      {# The target n/d, to scale #}
+      <div class="flex items-center gap-2">
+        <span class="w-12 shrink-0 text-right font-extrabold text-primary-700 dark:text-primary-300">
+          <span class="frac"><span class="fn" x-text="String(cur.fw.target).split('/')[0]"></span><span class="fd" x-text="String(cur.fw.target).split('/')[1]"></span></span>
+        </span>
+        <div class="flex-1 h-9 relative">
+          <div class="absolute inset-y-0 left-0 rounded-md border-2 border-primary-600 bg-primary-200 dark:bg-primary-800"
+               :style="'width:' + (fwView.target / fwView.L * 100) + '%'"></div>
+        </div>
+      </div>
+      {# The track: the pieces laid so far; tap one to take it back #}
+      <div class="flex items-center gap-2">
+        <span class="w-12 shrink-0 text-right text-xs font-semibold text-content-subtle">Ta barre</span>
+        <div class="flex-1 h-11 relative rounded-md border-2 border-dashed overflow-hidden"
+             :class="fwView.status === 'exact' ? 'border-green-500' : fwView.status === 'over' ? 'border-red-400' : 'border-slate-400'">
+          {# the target's end, a mark to reach #}
+          <div class="absolute -top-1 -bottom-1 w-0.5 bg-primary-600" :style="'left:calc(' + (fwView.target / fwView.L * 100) + '% - 1px)'"></div>
+          <template x-for="(pc, i) in fwView.pieces" :key="'fw' + i">
+            <button type="button" @click="fwRemove(i)" :disabled="solved"
+              class="js-fw-laid absolute inset-y-0.5 rounded border-2 border-slate-700 text-[11px] font-bold text-slate-900 overflow-hidden flex items-center justify-center"
+              :style="'left:' + (pc.from / fwView.L * 100) + '%;width:' + ((pc.to - pc.from) / fwView.L * 100) + '%;background:' + fwColour(pc.den) + (pc.to > fwView.target ? ';outline:3px solid #ef4444;outline-offset:-3px' : '')"
+              :aria-label="'Enlever la pièce 1 sur ' + pc.den">
+              <span class="frac"><span class="fn">1</span><span class="fd" x-text="pc.den"></span></span>
+            </button>
+          </template>
+        </div>
+      </div>
+      <p class="text-center text-sm font-semibold h-5"
+         :class="fwView.status === 'exact' ? 'text-green-700 dark:text-green-300' : fwView.status === 'over' ? 'text-red-600 dark:text-red-300' : 'text-content-subtle'"
+         x-text="!fwPlaced.length ? 'Touche une pièce pour la poser.' : fwView.status === 'exact' ? 'Ta barre est exactement aussi longue !' : fwView.status === 'over' ? 'Trop long : touche une pièce de ta barre pour l’enlever.' : 'Encore un peu…'"></p>
+
+      {# The tray: one piece of each kind, at its true length #}
+      <div class="pt-2 space-y-1.5">
+        <template x-for="den in cur.fw.pieces" :key="'tray' + den">
+          <div class="flex items-center gap-2">
+            <span class="w-12 shrink-0"></span>
+            <div class="flex-1">
+              <button type="button" @click="fwAdd(den)" :disabled="solved || fwView.sum + fwView.L / den > fwView.L"
+                class="js-fw-piece h-10 rounded border-2 border-slate-700 font-bold text-slate-900 shadow-sm active:scale-95 transition-transform flex items-center justify-center disabled:opacity-50"
+                :style="'width:max(2.6rem,' + (100 / den) + '%);background:' + fwColour(den)"
+                :aria-label="'Poser une pièce 1 sur ' + den">
+                <span class="frac text-sm"><span class="fn">1</span><span class="fd" x-text="den"></span></span>
+              </button>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      {# Once exact: « 1/2 = ?/4 » #}
+      <template x-if="cur.fw.askDen">
+        <div x-show="fwView.status === 'exact'" class="flex items-center justify-center gap-3 text-2xl font-extrabold pt-3 text-content-default">
+          <span class="frac"><span class="fn" x-text="String(cur.fw.target).split('/')[0]"></span><span class="fd" x-text="String(cur.fw.target).split('/')[1]"></span></span>
+          <span>=</span>
+          <span class="inline-flex flex-col items-center gap-1">
+            <input type="text" inputmode="numeric" x-model="fwInput" @keydown.enter="check()" :disabled="solved" placeholder="?"
+              aria-label="Numérateur" class="js-fw-input w-14 h-11 text-center rounded-lg border-2 border-slate-300 dark:border-slate-600 font-bold text-xl bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+            <span class="block w-14 h-0.5 bg-current"></span>
+            <span x-text="cur.fw.askDen"></span>
+          </span>
+        </div>
+      </template>
+
+      <div x-show="!solved" class="flex justify-center gap-2 pt-3">
+        <button type="button" @click="fwPlaced = []; fwInput = ''" x-show="fwPlaced.length"
+          class="px-4 py-2 text-sm font-semibold rounded-xl border-2 border-slate-300 dark:border-slate-600 text-content-default">Tout enlever</button>
+        <button type="button" @click="check()" :disabled="!fwPlaced.length || !!(cur.fw.askDen && fwView.status === 'exact' && !String(fwInput).trim())"
+          class="px-6 py-2 coarse:py-3 text-sm font-bold rounded-xl bg-primary-500 text-white hover:bg-primary-600 transition-all active:scale-95 disabled:opacity-40">Vérifier</button>
+      </div>
+    </div>
+  </template>
+</div>

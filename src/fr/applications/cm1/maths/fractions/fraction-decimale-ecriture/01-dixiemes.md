@@ -5,7 +5,7 @@ generator: fractionDecimale
 params:
   mode: frac-to-dec
   level: dixiemes
-repeat: 10
+repeat: 3
 ---
 
 Écris chaque fraction sous forme décimale.

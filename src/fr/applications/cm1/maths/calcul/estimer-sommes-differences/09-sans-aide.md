@@ -2,7 +2,7 @@
 type: number-check
 title: "Estime le résultat."
 generator: estimerSommeDiff
-repeat: 8
+repeat: 6
 params:
   mode: direct
   place: [10, 100]

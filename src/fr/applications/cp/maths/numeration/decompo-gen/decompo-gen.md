@@ -2,7 +2,7 @@
 type: number-check
 title: "Quel est ce nombre ?"
 generator: "decompositionBase10"
-repeat: 10
+repeat: 6
 params:
   minTens: 1
   maxTens: 9

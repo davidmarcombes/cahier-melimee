@@ -7,7 +7,7 @@ params:
   axis: diag
   size: [7]
   diagonals: true
-repeat: 2
+repeat: 1
 ---
 
 L’axe est une diagonale du quadrillage : un trait horizontal devient vertical.

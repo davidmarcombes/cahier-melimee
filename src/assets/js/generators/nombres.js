@@ -362,15 +362,21 @@
       },
     },
 
+    // compterDeNCE1: sequence — 3 terms given, the next 3 to write, counting on or back by a step.
+    //   params: steps ([2, 3, 4, 5, 10]), direction ('asc' | 'desc', random), max (100),
+    //   cross (false): the six terms go over a hundred (197, 198, 199, 200… or 403, 402, 401, 400…)
     compterDeNCE1: {
       generate: (params = {}) => {
         const stepChoices = params.steps ?? [2, 3, 4, 5, 10];
         const step = stepChoices[rand(0, stepChoices.length - 1)];
         const asc = params.direction ? params.direction === 'asc' : Math.random() > 0.5;
         const maxStart = params.max ?? 100;
-        const startVal = asc
-          ? rand(0, Math.floor((maxStart - 5 * step) / step)) * step
-          : rand(5, Math.floor(maxStart / step)) * step;
+        const hundred = rand(1, Math.max(1, Math.floor(maxStart / 100) - 1)) * 100;
+        const startVal = params.cross
+          ? hundred + (asc ? -1 : 1) * rand(3, 5) * step
+          : asc
+            ? rand(0, Math.floor((maxStart - 5 * step) / step)) * step
+            : rand(5, Math.floor(maxStart / step)) * step;
         const given = asc
           ? [startVal, startVal + step, startVal + 2 * step]
           : [startVal, startVal - step, startVal - 2 * step];
@@ -524,7 +530,8 @@
         } while (attempts < 50);
 
         const title = askPairs ? 'Coche les nombres pairs.' : 'Coche les nombres impairs.';
-        const statements = numbers.map(String);
+        // 10 000 and more: grouped by three (« 55 872 »)
+        const statements = numbers.map((n) => (n >= 10000 ? n.toLocaleString('fr-FR') : String(n)));
         const checkedAnswers = numbers
           .map((n, i) => ((askPairs ? n % 2 === 0 : n % 2 !== 0) ? i : -1))
           .filter((i) => i !== -1);
@@ -1568,6 +1575,75 @@
         if (params.faceUp) mem.faceUp = true;
         return { type: 'memory', mem };
       },
+    },
+  };
+
+  // ── diviseurs (CM2, tile-select) ──────────────────────────────────────
+  // mode tous: « Touche tous les diviseurs de 24 » (n ≤ 30, or ≤ 100 with at most 8 divisors), the other
+  // tiles numbers ≤ n that are not; communs: « les diviseurs communs à 12 et 18 », the other tiles divisors
+  // of only one of them; multiples: « les multiples communs à 4 et 6 jusqu’à 60 ». params: mode, max (30)
+  const divisorsOf = (n) => Array.from({ length: n }, (_, i) => i + 1).filter((d) => n % d === 0);
+  generators.diviseursTile = {
+    generate(params = {}) {
+      const mode = randItem([].concat(params.mode ?? 'tous'));
+      const tiles = (good, bad, total) => {
+        const picked = shuffle([
+          ...good.map((n) => ({ n, ok: true })),
+          ...shuffle(bad)
+            .slice(0, total - good.length)
+            .map((n) => ({ n, ok: false })),
+        ]).sort((p, q) => p.n - q.n);
+        return {
+          tiles: picked.map(({ n }) => String(n)),
+          tileAnswers: picked.map(({ ok }, i) => (ok ? i : -1)).filter((i) => i >= 0),
+        };
+      };
+      for (let t = 0; t < 300; t++) {
+        if (mode === 'tous') {
+          const n = rand(12, params.max ?? 30);
+          const good = divisorsOf(n);
+          if (good.length < 4 || good.length > 8) continue;
+          const bad = Array.from({ length: n }, (_, i) => i + 1).filter((d) => n % d);
+          if (bad.length < 3) continue;
+          return {
+            type: 'tile-select',
+            title: `Touche tous les diviseurs de ${n}.`,
+            ...tiles(good, bad, Math.min(12, good.length + 4)),
+          };
+        }
+        if (mode === 'communs') {
+          const a = rand(8, 30);
+          const b = rand(8, 30);
+          if (a === b || a % b === 0 || b % a === 0) continue;
+          const da = divisorsOf(a);
+          const db = divisorsOf(b);
+          const good = da.filter((d) => db.includes(d));
+          if (good.length < 2 || good.length > 5) continue;
+          const bad = [...new Set([...da, ...db])].filter((d) => !good.includes(d));
+          if (bad.length < 3) continue;
+          const [x, y] = [Math.min(a, b), Math.max(a, b)];
+          return {
+            type: 'tile-select',
+            title: `Touche les diviseurs communs à ${x} et à ${y}.`,
+            ...tiles(good, bad, Math.min(10, good.length + bad.length)),
+          };
+        }
+        const a = rand(2, 9);
+        const b = rand(3, 14);
+        if (a === b || b % a === 0 || a % b === 0) continue;
+        const top = randItem([40, 50, 60]);
+        const good = Array.from({ length: top }, (_, i) => i + 1).filter((m) => m % a === 0 && m % b === 0);
+        if (good.length < 1 || good.length > 4) continue;
+        const bad = Array.from({ length: top }, (_, i) => i + 1).filter((m) => (m % a === 0) !== (m % b === 0));
+        if (bad.length < 4) continue;
+        const [x, y] = [Math.min(a, b), Math.max(a, b)];
+        return {
+          type: 'tile-select',
+          title: `Touche les multiples communs à ${x} et à ${y} (jusqu’à ${top}).`,
+          ...tiles(good, bad, Math.min(10, good.length + 6)),
+        };
+      }
+      throw new Error('diviseursTile: no numbers');
     },
   };
 

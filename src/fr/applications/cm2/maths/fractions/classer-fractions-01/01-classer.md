@@ -1,7 +1,7 @@
 ---
 type: classify
 generator: classerFractions
-repeat: 8
+repeat: 6
 params:
   level: moyen
   count: 8

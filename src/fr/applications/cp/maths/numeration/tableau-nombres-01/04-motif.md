@@ -2,7 +2,7 @@
 type: hundred-board
 title: "Colorie le motif"
 generator: tableauNombres
-repeat: 2
+repeat: 1
 params:
   mode: color
   rules: [{ k: pas, step: 10, from: [1, 9] }, { k: unites, v: [1, 9] }]

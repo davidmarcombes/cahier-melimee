@@ -2,7 +2,7 @@
 type: number-check
 title: Combien d’angles droits ?
 generator: proprietesFigure
-repeat: 5
+repeat: 4
 params:
   ask: anglesDroits
   turned: 0.8

@@ -2,7 +2,7 @@
 type: tile-select
 title: "Multiples"
 generator: multiplesOfTile
-repeat: 12
+repeat: 6
 params:
   divisors: [3, 4, 6, 7, 8, 9]
   count: 7

@@ -1,7 +1,7 @@
 ---
 type: checkbox
 generator: multiplesOf
-repeat: 10
+repeat: 1
 params:
   divisors: [10, 100]
   min: 10

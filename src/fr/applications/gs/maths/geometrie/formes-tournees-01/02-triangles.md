@@ -10,5 +10,5 @@ params:
   count: 5
   answers: [2, 3]
   among: [carre, disque, rectangle]
-repeat: 3
+repeat: 2
 ---

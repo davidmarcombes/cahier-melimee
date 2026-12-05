@@ -6,10 +6,87 @@
   const { rand, randItem, shuffle, magicColorIdx } =
     typeof module !== 'undefined' && module.exports ? require('./_core.js') : root.GenCore;
 
+  // ── Programmes de calcul: instructions drawn as coloured blocks, one under the other ─────────────
+  // An instruction: ['+' | '−' | '×' | '÷', n]. Its words (« Ajoute 2 », « Multiplie par 4 ») are what the
+  // pupil reads and what scripts/lib/gen-checks.js reads back.
+  const PROG_OPS = {
+    '+': { word: (n) => `Ajoute ${n}`, emoji: '➕', bg: '#dcfce7', bd: '#16a34a', inv: '−' },
+    '−': { word: (n) => `Retire ${n}`, emoji: '➖', bg: '#ffedd5', bd: '#ea580c', inv: '+' },
+    '×': { word: (n) => `Multiplie par ${n}`, emoji: '✖️', bg: '#dbeafe', bd: '#2563eb', inv: '÷' },
+    '÷': { word: (n) => `Divise par ${n}`, emoji: '➗', bg: '#f3e8ff', bd: '#9333ea', inv: '×' },
+  };
+  const progRun = (x, [op, n]) => (op === '+' ? x + n : op === '−' ? x - n : op === '×' ? x * n : x / n);
+  const progBlock = ([op, n], extra = '') =>
+    `<span data-instr style="display:inline-flex;align-items:center;gap:.5rem;padding:.45rem .9rem;border-radius:.75rem;border:2px solid ${PROG_OPS[op].bd};background:${PROG_OPS[op].bg};color:#1e293b;font-weight:700${extra}"><span aria-hidden="true">${PROG_OPS[op].emoji}</span>${PROG_OPS[op].word(n)}</span>`;
+  const progEnd = (txt, emoji) =>
+    `<span style="display:inline-flex;align-items:center;gap:.5rem;padding:.45rem .9rem;border-radius:.75rem;border:2px dashed #94a3b8;font-weight:700"><span aria-hidden="true">${emoji}</span>${txt}</span>`;
+  const progCard = (steps, start = 'Choisis un nombre', end = 'Écris le résultat') => {
+    const arrow = '<span aria-hidden="true" style="color:#94a3b8;line-height:1">⬇</span>';
+    return (
+      `<div data-program style="display:flex;flex-direction:column;align-items:center;gap:.25rem;margin:.75rem 0" role="list" aria-label="Programme de calcul">` +
+      [progEnd(start, '▶️'), ...steps.map((s) => progBlock(s)), progEnd(end, '🏁')]
+        .map((b) => `<div role="listitem">${b}</div>`)
+        .join(arrow) +
+      '</div>'
+    );
+  };
+  // Instructions that keep every result a whole number in [0, max]: ÷ only when it divides
+  function progDraw(x, count, o) {
+    for (let tries = 0; tries < 400; tries++) {
+      const steps = [];
+      let v = x;
+      for (let k = 0; k < count; k++) {
+        // never the same operation twice in a row, never undoing the step before (× 2 then ÷ 2)
+        const op = randItem(
+          o.ops.filter((q) => !steps.length || (q !== steps.at(-1)[0] && q !== PROG_OPS[steps.at(-1)[0]].inv))
+        );
+        const n =
+          op === '+' || op === '−'
+            ? rand(o.addMin, o.addMax)
+            : op === '×'
+              ? rand(2, o.factorMax)
+              : randItem([2, 3, 4, 5, 10].filter((d) => d <= Math.max(o.factorMax, 2) && v % d === 0 && v > 0)) || 0;
+        if (!n) break;
+        const w = progRun(v, [op, n]);
+        if (!Number.isInteger(w) || w < 0 || w > o.max) break;
+        steps.push([op, n]);
+        v = w;
+      }
+      if (steps.length === count) return steps;
+    }
+    return null;
+  }
+
   const generators = {
+    // sommesCibles: tile-select — tap every sum equal to the target. params: target (1000, or [min, max]),
+    //   step (100), correctCount (3), count (8); op '-' (CP): differences instead, first term ≤ max (18)
     sommesCibles: {
       generate: (params = {}) => {
-        const target = params.target ?? 1000;
+        const target = Array.isArray(params.target)
+          ? rand(params.target[0], params.target[1])
+          : (params.target ?? 1000);
+        if (params.op === '-') {
+          const max = params.max ?? 18;
+          const correctCount = params.correctCount ?? 3;
+          const count = params.count ?? 8;
+          const pairs = (d) => {
+            const out = [];
+            for (let a = d + 1; a <= max; a++) out.push([a, a - d]);
+            return out;
+          };
+          const corrects = shuffle(pairs(target)).slice(0, correctCount);
+          const near = shuffle([target - 2, target - 1, target + 1, target + 2].filter((d) => d >= 1).flatMap(pairs));
+          const all = shuffle([
+            ...corrects.map((p) => ({ p, ok: true })),
+            ...near.slice(0, count - corrects.length).map((p) => ({ p, ok: false })),
+          ]);
+          return {
+            type: 'tile-select',
+            tiles: all.map(({ p }) => `${p[0]} − ${p[1]}`),
+            tileAnswers: all.map(({ ok }, i) => (ok ? i : -1)).filter((i) => i !== -1),
+            body: `Sélectionne toutes les soustractions dont le résultat est <strong>${target}</strong>.`,
+          };
+        }
         const step = params.step ?? 100;
         const correctCount = params.correctCount ?? 3;
         const count = params.count ?? 8;
@@ -76,6 +153,60 @@
       },
     },
 
+    // dizainesCalcul: number-check (CP) — add or take away tens, drawn as rods of ten and unit cubes (the tens
+    //   added in orange, the tens taken away crossed out). params: mode ('deux': 40 + 30, two multiples of 10 |
+    //   'nombre': 34 + 20, a number and a multiple of 10 | 'mix'), op ('+' | '-' | 'mix'), max (100)
+    dizainesCalcul: {
+      generate: (params = {}) => {
+        const mode = params.mode === 'mix' || !params.mode ? randItem(['deux', 'nombre']) : params.mode;
+        const op = params.op === 'mix' || !params.op ? randItem(['+', '-']) : params.op;
+        const max = params.max ?? 100;
+        let a, b;
+        for (let t = 0; t < 100; t++) {
+          a = mode === 'deux' ? rand(1, 9) * 10 : rand(11, 89);
+          if (mode === 'nombre' && a % 10 === 0) continue;
+          b = rand(1, 9) * 10;
+          if (op === '+' ? a + b <= max : a - b > 0) break;
+        }
+        const res = op === '+' ? a + b : a - b;
+        // rods: tens of a (crossed when taken away), then the tens added; unit cubes after
+        const U = 8;
+        const rod = (x, fill, cross) =>
+          `<g data-rod="${cross ? 'out' : fill === 'var(--a)' ? 'in' : 'a'}"><rect x="${x}" y="4" width="${U}" height="${U * 10}" rx="1.5" fill="${fill}" stroke="var(--ct)" stroke-width="1"/>` +
+          Array.from(
+            { length: 9 },
+            (_, i) =>
+              `<line x1="${x}" y1="${4 + U * (i + 1)}" x2="${x + U}" y2="${4 + U * (i + 1)}" stroke="var(--ct)" stroke-width=".6"/>`
+          ).join('') +
+          (cross
+            ? `<line x1="${x - 3}" y1="${U * 10 + 6}" x2="${x + U + 3}" y2="2" stroke="#dc2626" stroke-width="2.5"/>`
+            : '') +
+          '</g>';
+        const tens = Math.floor(a / 10);
+        const units = a % 10;
+        const taken = op === '-' ? b / 10 : 0;
+        let x = 4;
+        let svg = '';
+        for (let i = 0; i < tens; i++, x += U + 5) svg += rod(x, 'var(--p)', i >= tens - taken);
+        if (op === '+') {
+          x += 10;
+          for (let i = 0; i < b / 10; i++, x += U + 5) svg += rod(x, 'var(--a)', false);
+        }
+        x += 6;
+        for (let i = 0; i < units; i++)
+          svg += `<rect data-unit x="${x + (i % 2) * (U + 2)}" y="${4 + U * 10 - (Math.floor(i / 2) + 1) * (U + 2) + 2}" width="${U}" height="${U}" rx="1.5" fill="var(--p)" stroke="var(--ct)" stroke-width="1"/>`;
+        const W = x + (units ? 2 * (U + 2) : 0) + 4;
+        return {
+          type: 'number-check',
+          title: op === '+' ? 'Ajoute les dizaines.' : 'Enlève les dizaines.',
+          body: `<div style="display:flex;justify-content:center"><svg viewBox="0 0 ${W} ${U * 10 + 10}" width="${Math.round(W * 1.4)}" height="${Math.round((U * 10 + 10) * 1.4)}" style="max-width:100%;height:auto" role="img" aria-label="${a} : ${tens} dizaines et ${units} unités${op === '+' ? `, plus ${b / 10} dizaine${b > 10 ? 's' : ''}` : `, ${b / 10} dizaine${b > 10 ? 's' : ''} barrée${b > 10 ? 's' : ''}`}">${svg}</svg></div>`,
+          bodyFirst: true,
+          operation: `${a} ${op === '+' ? '+' : '−'} ${b}`,
+          answers: [String(res)],
+        };
+      },
+    },
+
     additionFacile: {
       generate: (params = {}) => {
         const a = rand(params.minA ?? 1, params.maxA ?? 5);
@@ -128,8 +259,18 @@
       },
     },
 
+    // doublesMoities: number-check « double de 7 » or « moitié de 14 ». params: min (1), max (10);
+    //   odd (CM2 « moitié des nombres impairs jusqu'à 15 »): only halves of odd numbers min…max, « 3,5 »
     doublesMoities: {
       generate: (params = {}) => {
+        if (params.odd) {
+          const odd = rand(Math.ceil(((params.min ?? 1) - 1) / 2), Math.floor(((params.max ?? 15) - 1) / 2)) * 2 + 1;
+          return {
+            type: 'number-check',
+            operation: `moitié de ${odd} = ?`,
+            answers: [String(odd / 2).replace('.', ',')],
+          };
+        }
         const n = rand(params.min ?? 1, params.max ?? 10);
         if (Math.random() > 0.5) {
           return { type: 'number-check', operation: `double de ${n} = ?`, answers: [String(n * 2)] };
@@ -165,7 +306,7 @@
           'centaines de milliers': 100000,
         };
         // French thousands separator (non-breaking space)
-        const fmtNum = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+        const fmtNum = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
         const minVal = params.minVal ?? 100000;
         const maxVal = params.maxVal ?? 999999;
@@ -369,14 +510,16 @@
     // astuceDizaineSup: add / subtract 8, 9, 18, 19 … 98, 99 by going to the next ten, then correcting
     //   467 + 99 → 467 + 100 − 1 ; 329 − 98 → 329 − 100 + 2  (CM2 « astuce » lesson)
     // params: level ('facile' → calc-chain with the two steps shown, 3-digit numbers |
-    //   'moyen' → direct calculation, up to 4 digits, half the draws cross a hundred), op ('add'|'sub'|'mix')
+    //   'moyen' → direct calculation, up to 4 digits, half the draws cross a hundred), op ('add'|'sub'|'mix'),
+    //   tens ([1, 10]: the next ten of b, in tens — [1, 4] keeps 8, 9, 18 … 39)
     astuceDizaineSup: {
       generate(params = {}) {
         const level = params.level ?? 'facile';
         const opKind = params.op ?? 'mix';
         const add = opKind === 'add' || (opKind === 'mix' && Math.random() < 0.5);
         const fmtNum = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-        const tens = rand(1, 10); // 9 … 99 → next ten 10 … 100
+        const [tMin, tMax] = params.tens ?? [1, 10];
+        const tens = rand(tMin, tMax); // 9 … 99 → next ten 10 … 100 (CM1: tens [1, 4] → 8, 9 … 38, 39)
         const fix = randItem([1, 1, 2]); // ends in 9 more often than in 8
         const b = tens * 10 - fix;
         let a;
@@ -405,9 +548,14 @@
         }
         const round = tens * 10;
         const mid = add ? a + round : a - round;
+        // the trick for these very numbers (a fixed « pour ajouter 99… » under 422 − 69 misled)
+        const how = add
+          ? `Pour ajouter ${b}, j’ajoute ${round} puis je retire ${fix}.`
+          : `Pour soustraire ${b}, je soustrais ${round} puis j’ajoute ${fix}.`;
         return {
           type: 'calc-chain',
           title: `Calcule ${a} ${op} ${b} avec l’astuce`,
+          body: `<p>${b}, c’est ${round} − ${fix}. ${how}</p>`,
           chain: {
             start: a,
             steps: [
@@ -1189,6 +1337,165 @@
         }
         throw new Error('compteEstBon: no target in range for these numbers');
       },
+    },
+
+    // programmeCalcul: a programme de calcul drawn as instruction blocks (« Ajoute 2 », « Multiplie par 4 »).
+    //   sens avant (calc-chain: run it from a start number, one box per instruction), remonter (calc-chain:
+    //   the result is given — go back up, undoing each instruction from the last, to the number chosen),
+    //   ordre (drag-sort: put the blocks in the order that turns the start number into the target; only
+    //   one order does). remonter's aide: operations (the inverse steps written), cases (a box per step,
+    //   the inverse to find), aucune (number-check: the number chosen only). params: sens, aide, steps (2 | 3), start ([2, 12]), ops (['+', '−', '×', '÷']),
+    //   addMin (1), addMax (9), factorMax (5), max (100: every result on the way)
+    programmeCalcul: {
+      generate(params = {}) {
+        const sens = params.sens || randItem(['avant', 'remonter']);
+        const count = params.steps || 2;
+        const [s0, s1] = params.start || [2, 12];
+        const o = {
+          ops: params.ops || ['+', '−', '×', '÷'],
+          addMin: params.addMin ?? 1,
+          addMax: params.addMax ?? 9,
+          factorMax: params.factorMax ?? 5,
+          max: params.max ?? 100,
+        };
+        const [kid, pr] = randItem([
+          ['Léa', 'elle'],
+          ['Tom', 'il'],
+          ['Inès', 'elle'],
+          ['Malo', 'il'],
+          ['Zoé', 'elle'],
+          ['Hugo', 'il'],
+        ]);
+        for (let tries = 0; tries < 400; tries++) {
+          const x = rand(s0, s1);
+          const steps = progDraw(x, count, o);
+          if (!steps) continue;
+          const values = steps.reduce((acc, st) => [...acc, progRun(acc.at(-1), st)], [x]);
+          const end = values.at(-1);
+          if (sens === 'avant')
+            return {
+              type: 'calc-chain',
+              title: `Fais tourner le programme avec ${x}.`,
+              body: progCard(steps),
+              chain: {
+                start: x,
+                steps: steps.map(([op, n], i) => ({ op: `${op} ${n}`, answer: String(values[i + 1]) })),
+              },
+            };
+          if (sens === 'remonter') {
+            const back = [...steps].reverse().map(([op, n]) => [PROG_OPS[op].inv, n]);
+            const up = back.reduce((acc, st) => [...acc, progRun(acc.at(-1), st)], [end]);
+            const title = `${kid} a choisi un nombre et obtient ${end}. Quel nombre ${kid} a-t-${pr} choisi\u00a0?`;
+            const card = progCard(steps, 'Choisis un nombre', `Résultat\u00a0: ${end}`);
+            // aide: operations (each inverse step written), cases (one box per step, the inverse to find),
+            // aucune (only the number chosen)
+            const aide = params.aide || 'operations';
+            if (aide === 'aucune')
+              return {
+                type: 'number-check',
+                bodyFirst: true,
+                title,
+                body: card,
+                operation: 'Le__nombre__choisi__est__?.',
+                answers: [String(x)],
+              };
+            return {
+              type: 'calc-chain',
+              title,
+              body:
+                card +
+                (aide === 'cases'
+                  ? '<p>Remonte le programme, du dernier bloc au premier\u00a0: quel calcul défait chaque bloc\u00a0?</p>'
+                  : '<p>Remonte le programme\u00a0: pars de la fin et fais <strong>l’inverse</strong> de chaque bloc, du dernier au premier.</p>'),
+              chain: {
+                start: end,
+                steps: back.map(([op, n], i) => ({
+                  op: aide === 'cases' ? '…' : `${op} ${n}`,
+                  answer: String(up[i + 1]),
+                })),
+              },
+            };
+          }
+          // ordre: no other order of the blocks gives the target
+          const perms = (a) =>
+            a.length < 2
+              ? [a]
+              : a.flatMap((v, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [v, ...p]));
+          const runs = perms(steps).filter((p) => {
+            let v = x;
+            for (const st of p) {
+              v = progRun(v, st);
+              if (!Number.isInteger(v) || v < 0) return false;
+            }
+            return v === end;
+          });
+          if (runs.length !== 1) continue;
+          return {
+            type: 'drag-sort',
+            title: `Range les blocs pour que le programme transforme ${x} en ${end}.`,
+            body: `<p><span aria-hidden="true">▶️</span> Départ\u00a0: <strong>${x}</strong> · <span aria-hidden="true">🏁</span> Arrivée\u00a0: <strong>${end}</strong></p>`,
+            // no direction: blocks keep their listed order (no « petit → grand » scale)
+            tiles: steps.map((st) =>
+              progBlock(
+                st,
+                ';font-size:1rem;line-height:1.2;width:100%;justify-content:center;flex-wrap:wrap;padding:.4rem .3rem'
+              )
+            ),
+          };
+        }
+        throw new Error('programmeCalcul: no programme for these params');
+      },
+    },
+  };
+
+  // mentalDecimaux (CM2, number-check): mental calculation with decimals and usual fractions of a number.
+  // modes: double (« double de 2,6 »), moitie (« moitié de 4,6 », « moitié de 7 »), tiers / quart (« tiers de
+  // 36 », « quart de 10 » = 2,5), plusEntier (« 8,7 + 6 »: the units carry), complement (« 0,35 + ? = 1 »,
+  // « 2,4 + ? = 10 »). params: modes (all by default)
+  const virg = (x) => String(Math.round(x * 1000) / 1000).replace('.', ',');
+  generators.mentalDecimaux = {
+    generate(params = {}) {
+      const mode = randItem(
+        [].concat(params.modes ?? ['double', 'moitie', 'tiers', 'quart', 'plusEntier', 'complement'])
+      );
+      if (mode === 'double') {
+        const x = rand(11, 99) / 10 + (Math.random() < 0.3 ? rand(1, 9) / 100 : 0);
+        return { type: 'number-check', operation: `double de ${virg(x)} = ?`, answers: [virg(2 * x)] };
+      }
+      if (mode === 'moitie') {
+        const x = Math.random() < 0.4 ? rand(3, 39) : (rand(2, 49) * 2) / 10;
+        return { type: 'number-check', operation: `moitié de ${virg(x)} = ?`, answers: [virg(x / 2)] };
+      }
+      if (mode === 'tiers') {
+        const q = rand(3, 30);
+        return { type: 'number-check', operation: `tiers de ${3 * q} = ?`, answers: [String(q)] };
+      }
+      if (mode === 'quart') {
+        const x = Math.random() < 0.5 ? 4 * rand(3, 25) : 2 * rand(3, 19) + 0;
+        return { type: 'number-check', operation: `quart de ${x} = ?`, answers: [virg(x / 4)] };
+      }
+      if (mode === 'plusEntier') {
+        // the units digit of the decimal and the whole number carry: 8,7 + 6 = 14,7
+        let u;
+        let n;
+        do {
+          u = rand(2, 9);
+          n = rand(2, 9);
+        } while (u + n < 10);
+        const t = rand(0, 9) * 10;
+        const d = rand(1, 9);
+        const x = t + u + d / 10;
+        return { type: 'number-check', operation: `${virg(x)} + ${n} = ?`, answers: [virg(x + n)] };
+      }
+      // complement to 1 (hundredths) or to 10 (tenths)
+      if (Math.random() < 0.5) {
+        const c = rand(5, 95);
+        if (c % 10 === 0) return generators.mentalDecimaux.generate(params);
+        return { type: 'number-check', operation: `${virg(c / 100)} + ? = 1`, answers: [virg((100 - c) / 100)] };
+      }
+      const c = rand(11, 99);
+      if (c % 10 === 0) return generators.mentalDecimaux.generate(params);
+      return { type: 'number-check', operation: `${virg(c / 10)} + ? = 10`, answers: [virg((100 - c) / 10)] };
     },
   };
 

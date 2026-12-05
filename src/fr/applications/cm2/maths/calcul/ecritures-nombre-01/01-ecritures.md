@@ -2,7 +2,7 @@
 type: number-forms
 title: "Complète."
 generator: ecrituresNombre
-repeat: 8
+repeat: 6
 params:
   level: cm2
 ---

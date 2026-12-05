@@ -2,7 +2,7 @@
 type: number-check
 title: Compter sans rien oublier
 generator: compterSolide
-repeat: 4
+repeat: 2
 params:
   solids: [cube, pave, pyramide]
 ---

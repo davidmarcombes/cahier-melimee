@@ -40,7 +40,8 @@ function serve(req, res) {
   }
 
   const ext = path.extname(fullPath).toLowerCase();
-  res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+  // no-store: a preview always serves the last build (the ?v= query only changes with the version)
+  res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-store' });
   fs.createReadStream(fullPath).pipe(res);
 }
 

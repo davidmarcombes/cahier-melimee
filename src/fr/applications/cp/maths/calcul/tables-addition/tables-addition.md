@@ -2,7 +2,7 @@
 type: number-check
 title: "Calcule"
 generator: "tablesAdditionCP"
-repeat: 12
+repeat: 6
 params:
   minBase: 1
   maxBase: 9

@@ -2,7 +2,7 @@
 type: number-check
 title: "Calcule le périmètre"
 generator: "perimetreFormes"
-repeat: 10
+repeat: 6
 params:
   minSide: 3
   maxSide: 12

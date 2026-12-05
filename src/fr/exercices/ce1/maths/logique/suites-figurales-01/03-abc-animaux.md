@@ -1,7 +1,7 @@
 ---
 type: mcq
 title: "Quel animal vient ensuite ?"
-operation: "🐱 🐶 🐰 🐱 🐶 ___"
+operation: "🐱 🐶 🐰 🐱 🐶 ?"
 choices: ["🐱", "🐶", "🐰", "🐸"]
 answer: "🐰"
 compact: true

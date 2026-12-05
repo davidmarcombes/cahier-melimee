@@ -2,7 +2,7 @@
 type: drag-sort
 title: "Range les nombres"
 generator: trierNombres
-repeat: 8
+repeat: 6
 params:
   from: 1
   to: 5

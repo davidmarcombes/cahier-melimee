@@ -2,7 +2,7 @@
 type: number-check
 title: Les angles droits
 generator: proprietesFigure
-repeat: 3
+repeat: 1
 params:
   ask: anglesDroits
   kinds: [carre, rectangle, trapezeRectangle, triangleRectangleQ, losange, trapeze]

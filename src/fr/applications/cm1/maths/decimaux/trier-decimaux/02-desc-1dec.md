@@ -2,7 +2,7 @@
 type: drag-sort
 title: "Range du plus grand au plus petit"
 generator: trierDecimaux
-repeat: 6
+repeat: 2
 params:
   decimals: 1
   min: 1

@@ -2,7 +2,7 @@
 type: number-check
 title: "Calcule d'abord ce qui est encadré."
 generator: calculPriorites
-repeat: 5
+repeat: 1
 params:
   mode: etape
   div: true

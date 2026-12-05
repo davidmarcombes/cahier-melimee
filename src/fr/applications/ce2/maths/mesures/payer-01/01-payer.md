@@ -1,7 +1,7 @@
 ---
 type: money-pay
 generator: payerSomme
-repeat: 10
+repeat: 6
 params:
   min: 105
   max: 2495

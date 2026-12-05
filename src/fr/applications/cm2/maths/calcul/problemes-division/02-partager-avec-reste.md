@@ -2,7 +2,7 @@
 type: number-check
 title: "Partager avec un reste"
 generator: problemesDivision
-repeat: 6
+repeat: 1
 params:
   mode: partage
   reste: true

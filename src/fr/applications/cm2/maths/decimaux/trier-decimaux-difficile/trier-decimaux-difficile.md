@@ -2,7 +2,7 @@
 type: drag-sort
 title: "Range ces nombres."
 generator: trierDecimaux
-repeat: 12
+repeat: 6
 params:
   decimals: mix
   count: 4

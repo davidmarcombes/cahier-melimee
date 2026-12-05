@@ -2,7 +2,7 @@
 type: number-check
 title: "Planter le long d’une allée"
 generator: problemesDivision
-repeat: 6
+repeat: 1
 params:
   mode: intervalles
   visual: true

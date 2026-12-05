@@ -1,0 +1,68 @@
+{# prop-table — a proportionality table (recipe, shopping…): two rows of quantities, arrows above between columns
+   (« × 2 », « ÷ 4 ») and maybe one from the top row to the bottom row (the coefficient). A « ? » arrow: tap it, then
+   an operator below. Blank cells: write the number. State and check: manipulations.js (prChoose, propCheck) #}
+<div x-show="cur.type === 'prop-table'" class="bg-surface-subtle rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-4 sm:p-6 mb-8">
+  <div x-show="cur.body" x-html="cur.body" class="prose prose-sm sm:prose-base dark:prose-invert text-center max-w-none mb-3 text-content-default"></div>
+  <template x-if="cur.type === 'prop-table' && cur.pr">
+    <div class="flex flex-col items-center gap-3 select-none">
+      <div class="js-pr grid w-full max-w-xl gap-y-0" :style="'grid-template-columns: minmax(5rem, 7.5rem) repeat(' + cur.pr.cols.length + ', minmax(0, 1fr))' + (cur.pr.coef ? ' 3.75rem' : '')">
+        {# arrows between columns, above the table #}
+        <template x-if="cur.pr.arrows.length">
+        <div class="contents">
+        <div></div>
+        <div class="relative h-16" :style="'grid-column: span ' + cur.pr.cols.length">
+          <svg class="absolute inset-0 w-full h-full text-content-subtle" :viewBox="'0 0 ' + cur.pr.cols.length * 100 + ' 64'" preserveAspectRatio="none" aria-hidden="true" x-html="prArrowsSvg"></svg>
+          <template x-for="(a, i) in cur.pr.arrows" :key="'pa' + i">
+            <button type="button" @click="a.blank && !solved && (prActive = i)" :disabled="!a.blank || solved"
+              class="js-pr-arrow absolute -translate-x-1/2 px-2 h-8 rounded-lg border-2 text-base font-bold whitespace-nowrap bg-white dark:bg-slate-800 disabled:cursor-default"
+              :style="'left:' + ((a.from + a.to + 1) / 2 / cur.pr.cols.length * 100) + '%; top:' + (a.level ? 0 : 14) + 'px'"
+              :class="prErrors.arrows.includes(i) ? 'border-red-500 text-red-600' : a.blank && prActive === i && !solved ? 'border-primary-500 ring-2 ring-primary-300' : a.blank ? 'border-primary-300 text-primary-700 dark:text-primary-300' : 'border-transparent text-content-default'"
+              x-text="a.blank ? (prOps[i] || '?') : a.op"></button>
+          </template>
+        </div>
+        <div x-show="cur.pr.coef"></div>
+        </div>
+        </template>
+        {# the two rows #}
+        <template x-for="(row, r) in cur.pr.rows" :key="'pr' + r">
+          <div class="contents">
+            <div class="flex items-center gap-1 px-1.5 py-2 border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-700/60 text-sm font-semibold text-content-default leading-tight min-w-0">
+              <span class="text-lg" aria-hidden="true" x-text="row.icon"></span><span class="min-w-0 break-words" x-text="row.label"></span>
+            </div>
+            <template x-for="(col, c) in cur.pr.cols" :key="'pc' + r + '-' + c">
+              <div class="flex items-center justify-center border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 h-14 px-1">
+                <span x-show="col[r] !== null" class="text-xl font-bold text-content-default" x-text="col[r] !== null ? mxNum(col[r]) : ''"></span>
+                <input x-show="col[r] === null" type="text" inputmode="decimal" autocomplete="off" x-model="prVals[c + ',' + r]"
+                  @input="prErrors = { cells: [], arrows: [] }; prHint = ''" @keydown.enter="prReady && check()" :disabled="solved"
+                  :aria-label="row.label + ', colonne ' + (c + 1)"
+                  class="js-pr-cell w-full max-w-[5rem] h-11 text-xl text-center rounded-lg border-2 font-bold bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  :class="prErrors.cells.includes(c + ',' + r) ? 'border-red-500' : solved ? 'border-green-500' : 'border-slate-300 dark:border-slate-600'" />
+              </div>
+            </template>
+            {# coefficient: from the top row to the bottom row #}
+            <div x-show="cur.pr.coef && r === 0" class="row-span-2 flex flex-col items-center justify-center gap-1">
+              <span class="text-2xl text-content-subtle leading-none" aria-hidden="true">↓</span>
+              <button type="button" @click="cur.pr.coef && cur.pr.coef.blank && !solved && (prActive = 'coef')" :disabled="!cur.pr.coef || !cur.pr.coef.blank || solved"
+                class="js-pr-arrow px-1.5 h-8 rounded-lg border-2 text-sm sm:text-base font-bold whitespace-nowrap bg-white dark:bg-slate-800 disabled:cursor-default"
+                :class="prErrors.arrows.includes('coef') ? 'border-red-500 text-red-600' : cur.pr.coef && cur.pr.coef.blank && prActive === 'coef' && !solved ? 'border-primary-500 ring-2 ring-primary-300' : cur.pr.coef && cur.pr.coef.blank ? 'border-primary-300 text-primary-700 dark:text-primary-300' : 'border-transparent text-content-default'"
+                x-text="cur.pr.coef ? (cur.pr.coef.blank ? (prOps.coef || '?') : cur.pr.coef.op) : ''"></button>
+            </div>
+          </div>
+        </template>
+      </div>
+      {# operators for the « ? » arrows #}
+      <div x-show="cur.pr.opChoices && cur.pr.opChoices.length" class="flex flex-wrap justify-center gap-2">
+        <template x-for="op in (cur.pr.opChoices || [])" :key="'op' + op">
+          <button type="button" @click="prChoose(op)" :disabled="solved || prActive === null"
+            class="js-pr-op min-w-[3.25rem] h-11 px-2 rounded-xl border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-lg font-bold text-content-default hover:border-primary-400 disabled:opacity-40" x-text="op"></button>
+        </template>
+      </div>
+      <button type="button" @click="check()" :disabled="solved || !prReady"
+        class="w-full px-6 py-3 text-lg font-bold rounded-xl transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+        :class="solved ? 'bg-green-500 text-white' : 'bg-primary-500 text-white hover:bg-primary-600 shadow-md'">
+        <span x-show="!solved">Vérifier</span>
+        <span x-show="solved">Bravo !</span>
+      </button>
+    </div>
+  </template>
+</div>

@@ -2,7 +2,7 @@
 type: number-check
 title: "Multiplications"
 generator: "multiplicationSimple"
-repeat: 10
+repeat: 6
 params:
   minA: 2
   maxA: 5

@@ -1,7 +1,7 @@
 ---
 type: fill-table
 generator: decompoTableau
-repeat: 6
+repeat: 2
 params:
   minDigits: 3
   maxDigits: 5

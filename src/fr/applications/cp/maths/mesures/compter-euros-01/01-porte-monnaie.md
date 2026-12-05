@@ -2,7 +2,7 @@
 type: multi-question
 title: "Combien d’euros dans le porte-monnaie ?"
 generator: compterEuros
-repeat: 8
+repeat: 6
 params:
   max: 20
   maxItems: 4

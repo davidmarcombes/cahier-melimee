@@ -269,13 +269,12 @@ function solveAll() {
     },
     'fill-table': (e, w) => {
       let first = true;
-      (e.table?.rows || []).forEach((row) =>
-        row.forEach((cell) => {
-          if (!cell.blank) return;
-          p.tableInputs[cell.idx] = w && first ? WRONG : str(cell.answer);
-          first = false;
-        })
-      );
+      const cells = (e.table?.rows || []).flat().filter((c) => c.blank);
+      if (e.table?.area) cells.push(e.table.area.total);
+      cells.forEach((cell) => {
+        p.tableInputs[cell.idx] = w && first ? WRONG : str(cell.answer);
+        first = false;
+      });
       p.check();
     },
     futoshiki: (e, w) => {
@@ -411,6 +410,32 @@ function solveAll() {
         p.bcInputs[k] = w && k === 0 ? WRONG : str(q.answer);
         p.bcCheck(k);
       });
+    },
+    'prob-tree': (e, w) => {
+      // pick: the issues that fit (wrong: one missing, or an extra one); fill: the generator's solution
+      // (wrong: the first blank given the outcome of another blank of its stage, or of a fixed node)
+      const pt = e.pt;
+      if (pt.mode === 'pick') {
+        const others = pt.view.nodes.filter((n) => n.stage === 2 && !pt.answers.includes(n.k)).map((n) => n.k);
+        p.ptSel = w ? (pt.answers.length > 1 ? pt.answers.slice(1) : [...pt.answers, others[0]]) : [...pt.answers];
+      } else {
+        const fill = { ...pt.solution };
+        if (w) {
+          const first = pt.view.nodes.find((n) => n.o === null);
+          const sib = pt.view.nodes.find((n) => n.k !== first.k && n.parent === first.parent);
+          fill[first.k] = sib.o === null ? fill[sib.k] : sib.o;
+        }
+        p.ptFill = fill;
+      }
+      p.check();
+    },
+    'fraction-wall': (e, w) => {
+      // the generator's solution; wrong: one piece short
+      const sol = e.fw.solution;
+      p.fwPlaced = w ? sol.slice(1) : [...sol];
+      const [n, d] = String(e.fw.target).split('/').map(Number);
+      if (e.fw.askDen) p.fwInput = String((n * e.fw.askDen) / d);
+      p.check();
     },
     'fraction-paint': (e, w) => {
       p.paintCells = Array.from({ length: e.denominator }, (_, k) => k < e.numerator + (w ? 1 : 0));
@@ -613,6 +638,79 @@ function solveAll() {
       p.calcKey('=');
       if (!w && p.calcResult !== e.calc.target) throw new Error(`typed ${a} ${op} ${b}, display ${p.calcResult}`);
     },
+    'story-steps': (e, w) => {
+      // Every stage in turn: tap the right choice / type the answer; wrong: the first stage's other choice
+      const stages = e.ss.stages;
+      if (w) {
+        const a = stages[0].ask;
+        if (a.kind === 'choice') return p.ssTap((a.answer + 1) % a.choices.length);
+        if (a.kind === 'multi' || a.kind === 'order') {
+          // multi: every choice but one right one (or all of them); order: the right cards reversed
+          const pick = a.kind === 'order' ? [...a.answer].reverse() : a.choices.map((_, i) => i);
+          for (const i of pick) p.ssToggle(i);
+          return p.check();
+        }
+        if (a.kind === 'build') {
+          // the pills in the tray order: never one of the sentences accepted
+          const t = (k) => a.answers.includes(k);
+          a.pills.forEach((_, i) => p.ssBuild(i));
+          if (t(p.ssBuiltText)) return 'no-wrong';
+          return p.check();
+        }
+        if (a.kind === 'diagram') {
+          // the right boxes, the wrong sign
+          for (const key of ['start', 'change', 'end']) {
+            p.ssTapChip(p.ssChips.findIndex((c) => c.at === null && c.v === str(a.slots[key])));
+            p.ssTapSlot(key);
+          }
+          p.ssSign = a.sign === '+' ? '−' : '+';
+          return p.check();
+        }
+        p.ssInput = WRONG;
+        return p.check();
+      }
+      for (const st of stages) {
+        if (st.ask.kind === 'choice') p.ssTap(st.ask.answer);
+        else if (st.ask.kind === 'multi' || st.ask.kind === 'order') {
+          for (const i of st.ask.answer) p.ssToggle(i);
+          p.check();
+        } else if (st.ask.kind === 'build') {
+          // the first sentence accepted, pill by pill (depth first: « Léa » may start « Léa et Tom »)
+          const want = st.ask.answers[0];
+          const dfs = (seq) => {
+            p.ssBuilt = seq;
+            const t = p.ssBuiltText;
+            if (t === want) return true;
+            // « que Aya » is glued to « qu’Aya » only once the name is there: compare unglued
+            const raw = (x) => x.replace(/qu’/g, 'que ');
+            if (seq.length && !raw(want).startsWith(`${raw(t)} `)) return false;
+            return st.ask.pills.some((_, j) => !seq.includes(j) && dfs([...seq, j]));
+          };
+          if (!dfs([])) throw new Error(`no pills make « ${want} »`);
+          p.check();
+        } else if (st.ask.kind === 'diagram') {
+          for (const key of ['start', 'change', 'end']) {
+            p.ssTapChip(p.ssChips.findIndex((c) => c.at === null && c.v === str(st.ask.slots[key])));
+            p.ssTapSlot(key);
+          }
+          p.ssSign = st.ask.sign;
+          p.check();
+        } else {
+          p.ssInput = str(st.ask.answer);
+          p.check();
+        }
+      }
+    },
+    'report-cotes': (e, w) => {
+      // carry every side of every figure, then the answer (wrong: another letter, or the perimeter + 1)
+      e.rc.figs.forEach((f, i) => f.pts.forEach((_, s) => p.rcSide(i, s)));
+      if (e.rc.mode === 'comparer') {
+        const other = ['A', 'B', '='].find((x) => x !== e.rc.answer);
+        return p.rcChoose(w ? other : e.rc.answer);
+      }
+      p.rcInput = str(w ? Number(e.rc.answer) + 1 : e.rc.answer);
+      p.check();
+    },
     'dice-game': (e, w) => {
       // Play a whole round: roll, close a group making the dice (fewest tiles), stop when none does.
       // Wrong: « je ne peux plus » on the first roll — tiles 1…n can always make it, so it is refused
@@ -691,6 +789,68 @@ function solveAll() {
       const v = p.dbkView;
       p.dbkCounts = v.r.map((d, i) => (w && i === v.r.length - 1 ? d + 1 : d));
       p.dbkInput = v.answer;
+      p.check();
+    },
+    // manipulations.js — glisse-nombre: slide the digits (or put the comma after the unit asked), then the 0s
+    // the table asks for; wrong: one column too far
+    'glisse-nombre': (e, w) => {
+      const gn = e.gn;
+      if (gn.mode === 'glisse') {
+        const pw = gn.op.replace(/\D/g, '').length - 1;
+        p.gnShift = (gn.op.startsWith('×') ? -pw : pw) + (w ? (gn.op.startsWith('×') ? 1 : -1) : 0);
+      } else p.gnComma = gn.cols.indexOf(gn.to) + (w ? (gn.cols.indexOf(gn.to) > 0 ? -1 : 1) : 0);
+      p.gnZeros = [];
+      p.gnZeros = p.gnView.read.gaps;
+      p.check();
+    },
+    // partage: q on each plate (or q boxes), then q and r; wrong: one more each
+    partage: (e, w) => {
+      const pa = e.pa;
+      const by = pa.mode === 'groupes' ? pa.k : pa.n;
+      const q = Math.floor(pa.total / by),
+        r = pa.total % by;
+      if (pa.mode === 'groupes') p.paBoxes = q;
+      else p.paPlates = Array.from({ length: pa.n }, () => q);
+      p.paInputs = [String(w ? q + 1 : q), String(r)];
+      p.check();
+    },
+    // array-grid: the rectangle asked (area: the first that fits) and its product; wrong: rows and columns swapped
+    // (build), or a product one off
+    'array-grid': (e, w) => {
+      const ag = e.ag;
+      if (ag.mode === 'area') {
+        let rc = null;
+        for (let r = 2; r <= ag.R && !rc; r++) for (let c = 2; c <= ag.C; c++) if (r * c === ag.area) rc = [r, c];
+        [p.agR, p.agC] = w ? [1, ag.area <= ag.C ? ag.area : 1] : rc;
+        return p.check();
+      }
+      if (ag.mode === 'build') [p.agR, p.agC] = [ag.rows, ag.cols];
+      p.agInput = String(ag.rows * ag.cols + (w ? 1 : 0));
+      p.check();
+    },
+    // balance: masses from the heaviest that still fit, then the mass; wrong: one gram more written
+    balance: (e, w) => {
+      const bl = e.bl;
+      let left = bl.mass;
+      const on = [];
+      bl.weights
+        .map((m, i) => [m, i])
+        .sort((x, y) => y[0] - x[0])
+        .forEach(([m, i]) => m <= left && (on.push(i), (left -= m)));
+      if (left) throw new Error(`balance: ${bl.mass} g cannot be made`);
+      p.blOn = on;
+      p.blInput = String(bl.mass + (w ? 1 : 0));
+      p.check();
+    },
+    // prop-table: every blank cell and every « ? » arrow; wrong: the first cell one off
+    'prop-table': (e, w) => {
+      const pr = e.pr;
+      const keys = Object.keys(pr.answers);
+      p.prVals = Object.fromEntries(keys.map((k, i) => [k, w && !i ? pr.answers[k] + '1' : pr.answers[k]]));
+      const ops = {};
+      pr.arrows.forEach((a, i) => a.blank && (ops[i] = a.op));
+      if (pr.coef && pr.coef.blank) ops.coef = pr.coef.op;
+      p.prOps = ops;
       p.check();
     },
     'ten-frame': (e, w) => {

@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: lireAbacus
-repeat: 5
+repeat: 2
 params:
   digits: 6
   allowZeroDigit: true

@@ -1,7 +1,7 @@
 ---
 type: tile-select
 generator: unitesMesure
-repeat: 14
+repeat: 6
 params:
   units:
     - mm

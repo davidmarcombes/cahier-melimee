@@ -5,7 +5,7 @@ generator: hasardComparer
 params:
   sameTotal: true
   equal: 0.15
-repeat: 3
+repeat: 1
 ---
 
 Les deux ont autant de boules ou de parts : compare celles de la couleur demandée.

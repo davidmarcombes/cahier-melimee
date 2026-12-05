@@ -2,7 +2,7 @@
 type: mcq
 title: Quelles faces ?
 generator: nommerSolide
-repeat: 3
+repeat: 1
 params:
   ask: faces
 ---

@@ -1,7 +1,7 @@
 ---
 type: fill-table
 generator: suiteNombres
-repeat: 8
+repeat: 6
 params:
   step: 10
   anchorMin: 20

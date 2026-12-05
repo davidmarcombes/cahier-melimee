@@ -1,0 +1,7 @@
+---
+type: number-line
+generator: verserMesure
+repeat: 3
+params:
+  caps: [2 L]
+---

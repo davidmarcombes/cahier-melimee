@@ -2,7 +2,7 @@
 type: tile-select
 title: "Les vues d’un assemblage"
 generator: vueCubes
-repeat: 3
+repeat: 1
 params:
   views: [face, dessus, droite]
   cols: [2, 4]

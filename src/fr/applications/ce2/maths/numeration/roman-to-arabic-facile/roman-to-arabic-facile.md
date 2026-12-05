@@ -2,7 +2,7 @@
 type: number-check
 title: "Lis le nombre romain"
 generator: "romanNumerals"
-repeat: 10
+repeat: 6
 params:
   min: 1
   max: 20

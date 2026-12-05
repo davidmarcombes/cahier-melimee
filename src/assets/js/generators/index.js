@@ -16,6 +16,9 @@ const MODULES = [
   'plans',
   'donnees',
   'logique',
+  'problemes',
+  'lecture',
+  'manips',
 ];
 const all = {};
 const moduleOf = {};

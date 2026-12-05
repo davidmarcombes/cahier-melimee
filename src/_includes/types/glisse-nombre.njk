@@ -1,0 +1,56 @@
+{# glisse-nombre — a number's digits in a table (place values, or units: km … mm). glisse: ← / → slide the digits,
+   the comma stays (× ÷ 10, 100, 1 000); conversion: tap the unit asked, the comma goes right after its column.
+   Tap an empty cell to write a 0 there (again to clear it). The number read from the table shows underneath.
+   State and check: manipulations.js (gnView, gnSlide, gnPlaceComma, gnTapCell) #}
+<div x-show="cur.type === 'glisse-nombre'" class="bg-surface-subtle rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-4 sm:p-6 mb-8">
+  <div x-show="cur.body" x-html="cur.body" class="prose prose-sm sm:prose-base dark:prose-invert text-center max-w-none mb-2 text-content-default"></div>
+  <template x-if="cur.type === 'glisse-nombre' && gnView">
+    <div class="flex flex-col items-center gap-3">
+      <p class="text-2xl sm:text-3xl font-bold text-content-default" x-text="cur.gn.prompt"></p>
+      <div class="max-w-full overflow-x-auto">
+        <table class="border-collapse select-none">
+          <thead>
+            <tr>
+              <template x-for="(c, i) in cur.gn.cols" :key="'gh' + i">
+                <th scope="col" class="p-0 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800" :class="i === gnComma ? 'border-r-4 border-r-red-500' : ''">
+                  <button type="button" x-show="cur.gn.mode === 'conversion'" @click="gnPlaceComma(i)" :disabled="solved"
+                    class="js-gn-unit w-10 sm:w-14 h-11 text-sm sm:text-base font-bold rounded-sm hover:bg-primary-100 dark:hover:bg-primary-900/40"
+                    :class="i === gnComma ? 'text-red-600 dark:text-red-400' : 'text-content-default'" :aria-label="'Virgule après les ' + c" x-text="c"></button>
+                  <span x-show="cur.gn.mode !== 'conversion'" class="flex items-center justify-center w-10 sm:w-14 h-11 text-[0.7rem] sm:text-xs font-bold text-content-subtle leading-tight" x-text="c"></span>
+                </th>
+              </template>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <template x-for="(d, i) in gnView.cells" :key="'gc' + i">
+                <td class="p-0 border border-slate-300 dark:border-slate-600 relative" :class="i === gnComma ? 'border-r-4 border-r-red-500' : ''">
+                  <button type="button" @click="gnTapCell(i)" :disabled="solved"
+                    class="js-gn-cell w-10 sm:w-14 h-14 text-3xl font-extrabold"
+                    :class="[gnGaps.includes(i) ? 'bg-red-100 dark:bg-red-900/30' : '', d === null ? 'text-transparent' : gnZeros.includes(i) ? 'text-primary-600 dark:text-primary-400' : 'text-content-default']"
+                    :aria-label="d === null ? 'Case vide : touche pour écrire 0' : 'Chiffre ' + d" x-text="d === null ? '·' : d"></button>
+                  <span x-show="i === gnComma" class="absolute -right-2 bottom-2 w-3.5 h-3.5 rounded-full bg-red-500 pointer-events-none" aria-hidden="true"></span>
+                </td>
+              </template>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div x-show="cur.gn.mode === 'glisse'" class="flex gap-3">
+        <button type="button" @click="gnSlide(-1)" :disabled="solved || !gnView.canLeft" class="js-gn-left px-4 h-12 rounded-xl border-2 border-primary-400 text-primary-700 dark:text-primary-300 font-bold disabled:opacity-40" aria-label="Glisser les chiffres vers la gauche">⬅ glisser</button>
+        <button type="button" @click="gnSlide(1)" :disabled="solved || !gnView.canRight" class="js-gn-right px-4 h-12 rounded-xl border-2 border-primary-400 text-primary-700 dark:text-primary-300 font-bold disabled:opacity-40" aria-label="Glisser les chiffres vers la droite">glisser ➡</button>
+      </div>
+      <p class="text-lg font-semibold text-content-default">
+        <span>Le nombre&nbsp;:</span>
+        <strong class="text-2xl" x-text="gnView.read.value === null ? '?' : mxNum(gnView.read.value)"></strong>
+        <span x-text="cur.gn.mode === 'conversion' ? cur.gn.cols[gnComma] : ''"></span>
+      </p>
+      <button type="button" @click="check()" :disabled="solved || gnView.read.value === null && !gnView.read.gaps.length"
+        class="w-full px-6 py-3 text-lg font-bold rounded-xl transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+        :class="solved ? 'bg-green-500 text-white' : 'bg-primary-500 text-white hover:bg-primary-600 shadow-md'">
+        <span x-show="!solved">Vérifier</span>
+        <span x-show="solved">Bravo !</span>
+      </button>
+    </div>
+  </template>
+</div>

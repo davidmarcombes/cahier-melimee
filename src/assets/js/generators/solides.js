@@ -340,6 +340,43 @@
     // nommerSolide: mcq. params: ask ('nom' | 'faces' | 'objet'), solids (kinds drawn; 'faces' keeps the
     //   polyhedra; 'objet' the kinds with an everyday object). nom: name the drawn solid; faces: which
     //   figures make its faces; objet: which drawn solid looks like an object (emoji) — the choices are drawings.
+    // empreintesSolide: tile-select (CP « empreintes d'un solide ») — the solid drawn, four flat shapes (square,
+    //   rectangle, triangle, disc): tap every print one of its faces can leave in paint. The pavé never has a
+    //   square face, the prism's sides are long rectangles. params: solids (kinds drawn)
+    empreintesSolide: {
+      generate(params = {}) {
+        const PRINTS = {
+          cube: ['carre'],
+          pave: ['rectangle'],
+          pyramide: ['carre', 'triangle'],
+          prisme: ['triangle', 'rectangle'],
+          cylindre: ['disque'],
+          cone: ['disque'],
+        };
+        const kind = randItem((params.solids || Object.keys(PRINTS)).filter((k) => PRINTS[k]));
+        const ink = 'fill="#cbd5e1" stroke="var(--ct)" stroke-width="2.5" stroke-linejoin="round"';
+        const SHAPES = {
+          carre: `<rect x="22" y="22" width="56" height="56" ${ink}/>`,
+          rectangle: `<rect x="8" y="30" width="84" height="40" ${ink}/>`,
+          triangle: `<polygon points="50,18 86,80 14,80" ${ink}/>`,
+          disque: `<circle cx="50" cy="50" r="32" ${ink}/>`,
+        };
+        const order = shuffle(Object.keys(SHAPES));
+        return {
+          type: 'tile-select',
+          title: 'Quelles empreintes ce solide peut-il laisser ?',
+          body:
+            centred(solidSvg(kind, 110)) +
+            '<p style="text-align:center;margin:.25rem 0 0">On le trempe dans la peinture et on le pose sur une feuille. Clique sur toutes les empreintes possibles.</p>',
+          tiles: order.map(
+            (k) =>
+              `<svg viewBox="0 0 100 100" width="64" height="64" data-shape="${k}" aria-label="${k === 'carre' ? 'carré' : k}">${SHAPES[k]}</svg>`
+          ),
+          tileAnswers: order.map((k, i) => (PRINTS[kind].includes(k) ? i : -1)).filter((i) => i >= 0),
+        };
+      },
+    },
+
     nommerSolide: {
       generate(params = {}) {
         const ask = params.ask || 'nom';

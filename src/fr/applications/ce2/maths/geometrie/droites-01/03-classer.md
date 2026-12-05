@@ -2,7 +2,7 @@
 type: mcq
 title: Comment sont ces droites ?
 generator: droitesPositions
-repeat: 4
+repeat: 3
 params:
   ask: classer
 ---

@@ -2,7 +2,7 @@
 type: matching
 title: "Additionne et soustrais ces fractions"
 generator: fractionAdditionMatching
-repeat: 6
+repeat: 3
 params:
   mode: different
   op: mixed

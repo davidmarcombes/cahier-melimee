@@ -2,7 +2,7 @@
 type: pyramid
 title: "Pyramide d'additions"
 generator: "pyramideAdditions"
-repeat: 8
+repeat: 6
 params:
   size: 5
   minBase: 10

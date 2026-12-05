@@ -2,7 +2,7 @@
 type: number-check
 title: "Addition à trou"
 generator: additionTrou
-repeat: 12
+repeat: 6
 params:
   minTotal: 10
   maxTotal: 99

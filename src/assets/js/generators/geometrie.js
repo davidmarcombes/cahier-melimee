@@ -37,6 +37,40 @@
       `</svg>`
     );
   }
+  // A protractor laid on an angle: centre on the vertex, one arm along the 0 of a scale. Outer scale: 0 on
+  // the right, 180 on the left; inner scale the other way. side right: the first arm goes right, the angle
+  // reads on the outer scale; left: the first arm goes left, it reads on the inner one. The angle is the
+  // only <polyline> (end–vertex–end, as angleSvg), so scripts/lib/shapes.js readAngle measures it.
+  function protractorSvg(deg, side = 'right') {
+    const rad = Math.PI / 180;
+    const f = (v) => Math.round(v * 10) / 10;
+    const [cx, cy, R] = [130, 128, 100];
+    const pt = (a, r) => [f(cx + r * Math.cos(a * rad)), f(cy - r * Math.sin(a * rad))];
+    let s = `<path d="M${cx - R},${cy} A${R},${R} 0 0 1 ${cx + R},${cy} Z" fill="#e0f2fe" fill-opacity=".55" stroke="#0369a1" stroke-width="1.2"/>`;
+    for (let a = 0; a <= 180; a += 5) {
+      const long = a % 10 === 0;
+      const [x1, y1] = pt(a, R);
+      const [x2, y2] = pt(a, R - (long ? 9 : 5));
+      s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#0369a1" stroke-width="${long ? 1.2 : 0.7}"/>`;
+      if (a % 10 === 0 && a > 0 && a < 180) {
+        const [ox, oy] = pt(a, R - 17);
+        const [ix, iy] = pt(a, R - 31);
+        s += `<text x="${ox}" y="${f(oy + 3)}" text-anchor="middle" font-size="8" fill="#0c4a6e" data-scale="out">${a}</text>`;
+        s += `<text x="${ix}" y="${f(iy + 3)}" text-anchor="middle" font-size="7" fill="#c2410c" data-scale="in">${180 - a}</text>`;
+      }
+    }
+    s += `<text x="${cx + R - 12}" y="${cy - 3}" font-size="8" fill="#0c4a6e">0</text><text x="${cx - R + 3}" y="${cy - 3}" font-size="8" fill="#0c4a6e">180</text>`;
+    s += `<circle cx="${cx}" cy="${cy}" r="2" fill="#0369a1"/>`;
+    // the angle: arms longer than the protractor
+    const [a0, a1] = side === 'right' ? [0, deg] : [180, 180 - deg];
+    const ends = [pt(a0, R + 22), pt(a1, R + 22)];
+    const [p, q] = [pt(a0, 18), pt(a1, 18)];
+    const sweep = side === 'right' ? 0 : 1;
+    s += `<path d="M${cx},${cy} L${p[0]},${p[1]} A18 18 0 0 ${sweep} ${q[0]},${q[1]} Z" fill="#fb923c" fill-opacity="0.6"/>`;
+    s += `<polyline points="${ends[0][0]},${ends[0][1]} ${cx},${cy} ${ends[1][0]},${ends[1][1]}" fill="none" stroke="var(--ct)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return `<svg viewBox="0 0 260 136" width="320" height="167" xmlns="http://www.w3.org/2000/svg" data-protractor="${side}" role="img" aria-label="Un angle et un rapporteur posé dessus">${s}</svg>`;
+  }
+
   // A turn that keeps both arms of a `deg` angle at least 15° away from horizontal and vertical
   const offAxisTurn = (deg) => {
     const ok = (t) => Math.min(((t % 90) + 90) % 90, 90 - (((t % 90) + 90) % 90)) >= 15;
@@ -399,7 +433,7 @@
         return rect + t;
       })
       .join('');
-    const k = labels ? 2.6 : 2;
+    const k = labels ? 2.6 : 1.6;
     return `<svg viewBox="0 0 ${W * s + 2} ${Hh * s + 2}" width="${(W * s + 2) * k}" height="${(Hh * s + 2) * k}" role="img" aria-label="Un dessin de carrés" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
   }
   // Squares of a view: front (x across, height up), right side (depth across — the front on the left —,
@@ -743,7 +777,7 @@
       if (grid) body += `<path d="${grid}" stroke="var(--ct)" stroke-opacity=".25" stroke-width="0.8" fill="none"/>`;
     }
     const k = 1.6;
-    return `<svg viewBox="0 0 ${W * u + 2} ${H * u + 2}" width="${f1((W * u + 2) * k)}" height="${f1((H * u + 2) * k)}" data-s="${u}" role="img" aria-label="Un patron" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+    return `<svg viewBox="0 0 ${W * u + 2} ${H * u + 2}" width="${f1((W * u + 2) * k)}" height="${f1((H * u + 2) * k)}" style="max-height:6rem;width:auto;max-width:100%" data-s="${u}" role="img" aria-label="Un patron" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
   }
   const f1 = (v) => Math.round(v * 10) / 10;
 
@@ -1136,7 +1170,7 @@
       return `<svg viewBox="0 0 100 100" width="${px}" height="${px}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${shape}</svg>`;
     };
 
-    return { draw, KINDS, pick };
+    return { draw, KINDS, pick, place, turnBy, isTurned, COLOURS, f };
   }
 
   const generators = {
@@ -1311,6 +1345,86 @@
       },
     },
 
+    // volumeCubes: number-check — the volume, in unit cubes, of a stack drawn like compterCubes. shape pave
+    //   (a full block a × b × c), tas (a random stack, hidden cubes under its columns). couches: a pavé
+    //   drawn layer by layer, one flat stack per layer, so the pupil counts one layer then multiplies.
+    //   params: shape ('pave' | 'tas'), dims ([[2, 4], [1, 3], [1, 3]]: length, depth, height ranges),
+    //   couches (false), total ([5, 12]: a heap's cubes). Checked by scripts/lib/cubes.js.
+    volumeCubes: {
+      generate(params = {}) {
+        const shape = params.shape || randItem(['pave', 'tas']);
+        const [[a0, a1], [b0, b1], [c0, c1]] = params.dims || [
+          [2, 4],
+          [1, 3],
+          [1, 3],
+        ];
+        const [a, b, c] = [rand(a0, a1), rand(b0, b1), rand(c0, c1)];
+        const centre = (html) =>
+          `<div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:.6rem">${html}</div>`;
+        if (shape === 'pave' && params.couches && c > 1) {
+          const layer = Array.from({ length: b }, () => new Array(a).fill(1));
+          return {
+            type: 'number-check',
+            bodyFirst: true,
+            body:
+              centre(Array.from({ length: c }, () => cubeStackSvg(layer, 26)).join('')) +
+              `<p>Le pavé est dessiné couche par couche\u00a0: ${c} couches pareilles.</p>`,
+            operation: 'Le__volume__est__de__?__petits__cubes.',
+            answers: [String(a * b * c)],
+          };
+        }
+        const H =
+          shape === 'pave'
+            ? Array.from({ length: b }, () => new Array(a).fill(c))
+            : randomStack({ cols: a, depth: Math.max(2, b), maxH: Math.max(2, c), total: params.total || [5, 12] });
+        const n = H.flat().reduce((x, y) => x + y, 0);
+        return {
+          type: 'number-check',
+          bodyFirst: true,
+          body:
+            centre(cubeStackSvg(H)) +
+            (shape === 'tas' ? '<p>Aucun cube ne flotte en l’air\u00a0: il y en a peut-être, cachés dessous.</p>' : ''),
+          operation: 'Le__volume__est__de__?__petits__cubes.',
+          answers: [String(n)],
+        };
+      },
+    },
+
+    // volumeComparer: mcq — two stacks A and B (drawn like compterCubes): which has the bigger volume, or
+    //   both the same? At most 4 cubes apart, so they must be counted. params: equal (0.25), max (20)
+    volumeComparer: {
+      generate(params = {}) {
+        const equal = Math.random() < (params.equal ?? 0.25);
+        const max = params.max || 20;
+        const draw = () => randomStack({ cols: rand(2, 3), depth: 2, maxH: 3, total: [4, Math.min(12, max)] });
+        const pave = () => {
+          const [a, b, c] = [rand(2, 4), rand(1, 2), rand(1, 3)];
+          return Array.from({ length: b }, () => new Array(a).fill(c));
+        };
+        for (let tries = 0; tries < 2000; tries++) {
+          const [A, B] = [Math.random() < 0.5 ? pave() : draw(), Math.random() < 0.5 ? pave() : draw()];
+          const [na, nb] = [A, B].map((H) => H.flat().reduce((x, y) => x + y, 0));
+          if (na > max || nb > max || na < 4 || nb < 4) continue;
+          if ((na === nb) !== equal) continue;
+          if (!equal && Math.abs(na - nb) > 4) continue;
+          const pics = [A, B].map(
+            (H, i) =>
+              `<div style="text-align:center">${cubeStackSvg(H, 24)}<div><strong>${'AB'[i]}</strong></div></div>`
+          );
+          return {
+            type: 'mcq',
+            title: 'Quel assemblage a le plus grand volume\u00a0?',
+            body:
+              `<div style="display:flex;justify-content:center;align-items:flex-end;gap:2rem;flex-wrap:wrap">${pics.join('')}</div>` +
+              '<p>Tous les petits cubes sont pareils. Aucun cube ne flotte en l’air.</p>',
+            mcqChoices: ['A', 'B', 'A et B ont le même volume'],
+            mcqAnswer: equal ? 2 : na > nb ? 0 : 1,
+          };
+        }
+        throw new Error('volumeComparer: no pair');
+      },
+    },
+
     // vueCubes: tile-select — pick the view (face, dessus or droite) of a stack among other views and their
     //   mirror images. params: views (['face', 'dessus']), cols ([2, 3]), depth ([2, 2]), maxH (3), total ([4, 9]),
     //   count (4). Checked by scripts/lib/cubes.js.
@@ -1439,8 +1553,8 @@
             type: 'tile-select',
             title: 'Clique sur tous les <strong>patrons de ce pavé</strong>.',
             body:
-              `<div style="display:flex;justify-content:center">${cubeStackSvg(H, 24)}</div>` +
-              '<p>Compte les cubes pour trouver ses longueurs. Un patron se plie sans trou ni face en trop.</p>',
+              `<div style="display:flex;justify-content:center">${cubeStackSvg(H, 20)}</div>` +
+              '<p>Compte les cubes. Un patron se plie sans trou ni face en trop.</p>',
             tiles: order.map((i) => tiles[i]),
             tileAnswers: order.map((i, pos) => (i < k ? pos : -1)).filter((pos) => pos >= 0),
           };
@@ -1569,7 +1683,12 @@
           return svg;
         });
         const order = shuffle(tiles.map((_, i) => i));
-        const say = `Touche tous les ${NAMES[target]}.`;
+        // GS « Où est le triangle ? » (ask: 'ou', one answer): the shape is named, not described
+        const ONE = { carre: 'carré', rectangle: 'rectangle', triangle: 'triangle', disque: 'disque' };
+        const say =
+          params.ask === 'ou' && ONE[target]
+            ? `Où est le ${ONE[target]} ? Touche-le.`
+            : `Touche tous les ${NAMES[target]}.`;
         return {
           type: 'tile-select',
           title: params.kid
@@ -1581,6 +1700,204 @@
           tiles: order.map((i) => tiles[i]),
           tileAnswers: order.map((i, pos) => (i < k ? pos : -1)).filter((pos) => pos >= 0),
         };
+      },
+    },
+
+    // GS shapes (kid mode: emoji title, spoken say). The four families of the cycle 1 programme: square,
+    //   rectangle, triangle, disc. Checked from the drawings by scripts/lib/shapes.js (gen-checks).
+    // formeModele: tile-select — the model (dashed frame) in the body, tap every shape of the same family;
+    //   all upright, colours and sizes vary. params: kinds (families drawn), count (5), answers ([2, 3])
+    formeModele: {
+      generate(params = {}) {
+        const kinds = params.kinds || ['carre', 'rectangle', 'triangle', 'disque'];
+        const target = params.target || randItem(kinds);
+        const [aMin, aMax] = params.answers || [2, 3];
+        const count = params.count || 5;
+        const { draw } = shapeKit({});
+        const k = rand(aMin, aMax);
+        const others = shuffle(kinds.filter((x) => x !== target));
+        const list = Array.from({ length: count }, (_, i) => (i < k ? target : others[i % others.length]));
+        const seen = new Set();
+        const tiles = list.map((kind) => {
+          let svg = draw(kind, false);
+          while (seen.has(svg)) svg = draw(kind, false);
+          seen.add(svg);
+          return svg;
+        });
+        const order = shuffle(tiles.map((_, i) => i));
+        const model = draw(target, false, { px: 84 });
+        return {
+          type: 'tile-select',
+          title: '🔍',
+          say: 'Touche toutes les formes pareilles que le modèle.',
+          body: `<div class="flex justify-center"><span data-model style="display:inline-block;border:3px dashed var(--cs);border-radius:1rem;padding:.25rem">${model}</span></div>`,
+          tiles: order.map((i) => tiles[i]),
+          tileAnswers: order.map((i, pos) => (i < k ? pos : -1)).filter((pos) => pos >= 0),
+        };
+      },
+    },
+
+    // trieurFormes: mcq — the boîte à formes. A shape drawn turned (body), four holes upright (choices):
+    //   the one it fits is the same polygon, only turned (never flipped), same size. params: kinds (the four
+    //   families), triangles (false — two different triangle holes: the piece fits one of them only)
+    trieurFormes: {
+      generate(params = {}) {
+        const { KINDS, pick, turnBy, isTurned, COLOURS, f } = shapeKit({});
+        let kinds = params.kinds || ['carre', 'rectangle', 'triangle', 'disque'];
+        if (params.triangles) kinds = ['triangle', 'triangleRectangleQ', 'carre', 'rectangle'];
+        const target = params.target || randItem(kinds);
+        const size = 60;
+        const fit = (P, k, cx, cy) => P.map(([x, y]) => [f(50 + (x - cx) * k), f(50 - (y - cy) * k)]);
+        const frame = (P) => {
+          const xs = P.map((v) => v[0]);
+          const ys = P.map((v) => v[1]);
+          return {
+            ext: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)),
+            cx: (Math.max(...xs) + Math.min(...xs)) / 2,
+            cy: (Math.max(...ys) + Math.min(...ys)) / 2,
+          };
+        };
+        const svg = (inner, label) =>
+          `<svg viewBox="0 0 100 100" width="84" height="84" style="display:block;margin:auto" xmlns="http://www.w3.org/2000/svg" ${label}>${inner}</svg>`;
+        const holeOf = (kind) => {
+          if (kind === 'disque')
+            return {
+              kind,
+              hole: svg(`<circle cx="50" cy="50" r="${size / 2}" fill="#475569" data-hole/>`, 'aria-hidden="true"'),
+            };
+          const P = KINDS[kind]();
+          const { ext, cx, cy } = frame(P);
+          const k = size / ext;
+          const Q = fit(P, k, cx, cy);
+          return {
+            kind,
+            P,
+            k,
+            hole: svg(
+              `<polygon points="${Q.map((v) => v.join(',')).join(' ')}" fill="#475569" data-hole/>`,
+              'aria-hidden="true"'
+            ),
+          };
+        };
+        const holes = kinds.map(holeOf);
+        const t = holes[kinds.indexOf(target)];
+        const fill = randItem(COLOURS);
+        const paint = `fill="${fill}" stroke="var(--ct)" stroke-width="2.5" stroke-linejoin="round"`;
+        let piece;
+        if (target === 'disque') piece = `<circle cx="50" cy="50" r="${size / 2}" ${paint}/>`;
+        else {
+          let Q = null;
+          for (let tries = 0; !Q && tries < 300; tries++) {
+            const R = turnBy(t.P, pick(20, 340));
+            if (isTurned(R, 12)) Q = R;
+          }
+          if (!Q) Q = turnBy(t.P, 45);
+          const { cx, cy } = frame(Q);
+          const R = fit(Q, t.k, cx, cy);
+          piece = `<polygon points="${R.map((v) => v.join(',')).join(' ')}" ${paint}/>`;
+        }
+        const pieceSvg = svg(piece, 'role="img" aria-label="La forme à ranger" data-piece').replace(
+          'width="84" height="84"',
+          'width="104" height="104"'
+        );
+        const choices = shuffle(holes.map((h) => h.hole));
+        return {
+          type: 'mcq',
+          title: '🧩',
+          say: 'Dans quel trou va cette forme ? Touche le bon trou.',
+          body: `<div class="flex justify-center">${pieceSvg}</div>`,
+          mcqChoices: choices,
+          mcqAnswer: choices.indexOf(t.hole),
+          mcqCompact: true,
+        };
+      },
+    },
+
+    // quatreFamilles: classify — shapes drawn turned (triangles with no side flat, never equilateral, some
+    //   right-angled), sorted into four boxes labelled with an upright grey drawing of the family.
+    //   params: count (8), kinds (the families)
+    quatreFamilles: {
+      generate(params = {}) {
+        const kinds = params.kinds || ['carre', 'rectangle', 'triangle', 'disque'];
+        const count = params.count || 8;
+        const { draw } = shapeKit({});
+        const grey = shapeKit({ colour: false });
+        const DRAWN = { triangle: ['triangleQuelconque', 'triangleRectangleQ', 'triangleIsocele'] };
+        const list = shuffle(Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
+        const seen = new Set();
+        const items = list.map((cat) => {
+          let html;
+          do {
+            const kind = DRAWN[cat] ? randItem(DRAWN[cat]) : cat;
+            html = draw(kind, cat !== 'disque', { px: 60 });
+          } while (seen.has(html));
+          seen.add(html);
+          return { html, cat };
+        });
+        return {
+          type: 'classify',
+          title: '🔺',
+          say: 'Range chaque forme avec sa famille.',
+          categories: kinds.map((id) => ({
+            id,
+            label: '',
+            svg: grey.draw(id === 'triangle' ? 'triangleEquilateral' : id, false, { px: 44 }),
+          })),
+          items,
+        };
+      },
+    },
+
+    // pointsAlignes: mcq (CP, « repérer des alignements à la règle ») — five points A–E, exactly three of them
+    //   on one line (the others clearly off every line through two points); pick the aligned three. Checked from
+    //   the point coordinates (gen-checks). params: count (5 points)
+    pointsAlignes: {
+      generate(params = {}) {
+        const count = params.count || 5;
+        const L = 'ABCDEFG'.slice(0, count).split('');
+        const off = (p, q, r) =>
+          Math.abs((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])) /
+          Math.hypot(q[0] - p[0], q[1] - p[1]);
+        const triples = [];
+        for (let i = 0; i < count; i++)
+          for (let j = i + 1; j < count; j++) for (let k = j + 1; k < count; k++) triples.push([i, j, k]);
+        for (let tries = 0; tries < 2000; tries++) {
+          const t = Math.random() * Math.PI;
+          const [ux, uy] = [Math.cos(t), Math.sin(t)];
+          const c = [100 + rand(-20, 20), 70 + rand(-15, 15)];
+          const d = shuffle([-62, -24, 18, 55])
+            .slice(0, 3)
+            .map((v) => v + rand(-6, 6));
+          const r1 = (v) => Math.round(v * 10) / 10;
+          const P = d.map((v) => [r1(c[0] + ux * v), r1(c[1] + uy * v)]);
+          while (P.length < count) P.push([rand(14, 186), rand(14, 126)]);
+          if (P.some(([x, y]) => x < 12 || x > 188 || y < 12 || y > 128)) continue;
+          if (P.some((p, i) => P.some((q, j) => j > i && Math.hypot(p[0] - q[0], p[1] - q[1]) < 34))) continue;
+          const far = ([i, j, k]) => Math.max(off(P[i], P[j], P[k]), off(P[j], P[k], P[i]), off(P[k], P[i], P[j]));
+          if (triples.some((tr) => tr.some((x) => x > 2) && far(tr) < 10)) continue;
+          const order = shuffle(P.map((_, i) => i)); // label i → point order[i]
+          const name = (pi) => L[order.indexOf(pi)];
+          const right = [0, 1, 2].map(name).sort().join(', ');
+          const others = shuffle(triples.filter(([i, j, k]) => k > 2 || j > 2 || i > 2))
+            .slice(0, 2)
+            .map((tr) => tr.map(name).sort().join(', '));
+          const dots = order
+            .map((pi, i) => {
+              const [x, y] = P[pi];
+              return `<circle data-p="${L[i]}" cx="${x}" cy="${y}" r="3.5" fill="var(--ct)"/><text x="${x + 6}" y="${y - 6}" font-size="13" font-weight="700" fill="var(--ct)">${L[i]}</text>`;
+            })
+            .join('');
+          const choices = shuffle([right, ...others]);
+          return {
+            type: 'mcq',
+            title: 'Quels trois points sont alignés ? Vérifie avec ta règle.',
+            body: `<div style="display:flex;justify-content:center"><svg viewBox="0 0 200 140" width="300" height="210" style="max-width:100%;height:auto" role="img" aria-label="Cinq points">${dots}</svg></div>`,
+            mcqChoices: choices,
+            mcqAnswer: choices.indexOf(right),
+            mcqCompact: true,
+          };
+        }
+        throw new Error('pointsAlignes: no layout found');
       },
     },
 
@@ -1748,6 +2065,69 @@
     // rangerAngles: drag-sort — order 3–4 drawn angles. Picture tiles keep their listed order, which is
     //   the answer. params: count (4), gap (15 — degrees at least between two angles),
     //   direction ('asc' | 'desc', random by default), trap (true — the bigger the angle, the shorter its arms)
+    // classerAngles: classify — angle drawings (turned at random) into four boxes: aigu, droit, obtus, plat.
+    //   params: count (6), plat (true — at least one flat angle), near (false — see trouverAngles)
+    classerAngles: {
+      generate(params = {}) {
+        const count = params.count || 6;
+        const ranges = params.near ? NEAR_ANGLE_RANGES : ANGLE_RANGES;
+        const kinds = ['aigu', 'droit', 'obtus', ...(params.plat === false ? [] : ['plat'])];
+        // every box gets one, then random kinds
+        const picks = shuffle([...kinds, ...Array.from({ length: count - kinds.length }, () => randItem(kinds))]);
+        const items = picks.map((k) => {
+          const deg = k === 'plat' ? 180 : rand(...ranges[k]);
+          return {
+            html: angleSvg(deg, k === 'plat' ? pickF(0, 180) : offAxisTurn(deg), [pickF(32, 58), pickF(32, 58)], 84),
+            cat: k,
+          };
+        });
+        return {
+          type: 'classify',
+          title: 'Range chaque angle dans sa boîte.',
+          categories: kinds.map((k) => ({
+            id: k,
+            label: { aigu: 'Aigu', droit: 'Droit', obtus: 'Obtus', plat: 'Plat' }[k],
+          })),
+          items,
+        };
+      },
+    },
+
+    // mesurerAngle: a protractor laid on an angle — read its measure. mcq (the trap: reading the other
+    //   scale, 180 − the angle) or number-check. params: ask ('mcq' | 'nombre'), step (10 — the angle is a
+    //   multiple of it: 10 or 5), side ('right' | 'left', random)
+    mesurerAngle: {
+      generate(params = {}) {
+        const step = params.step || 10;
+        let deg;
+        do deg = step * rand(Math.ceil(20 / step), Math.floor(160 / step));
+        while (deg === 90 && Math.random() < 0.7);
+        const side = params.side || randItem(['right', 'left']);
+        const svg = protractorSvg(deg, side);
+        const body =
+          `<div style="display:flex;justify-content:center">${svg}</div>` +
+          '<p>Le rapporteur a deux graduations. Pars du <strong>0</strong> qui est sur un côté de l’angle.</p>';
+        if ((params.ask || 'mcq') === 'nombre')
+          return {
+            type: 'number-check',
+            bodyFirst: true,
+            title: 'Mesure l’angle avec le rapporteur.',
+            body,
+            operation: 'L’angle__mesure__?__degrés.',
+            answers: [String(deg)],
+          };
+        const wrong = shuffle([180 - deg, deg + step, deg - step].filter((v) => v !== deg && v > 0 && v < 180));
+        const choices = shuffle([deg, ...[...new Set(wrong)].slice(0, 3)]).map((v) => `${v}°`);
+        return {
+          type: 'mcq',
+          title: 'Combien mesure l’angle orange\u00a0?',
+          body,
+          mcqChoices: choices,
+          mcqAnswer: choices.indexOf(`${deg}°`),
+        };
+      },
+    },
+
     rangerAngles: {
       generate(params = {}) {
         const count = params.count || 4;
@@ -2135,6 +2515,551 @@
         if (params.outlines) tg.outlines = true;
         return { type: 'tangram', tg };
       },
+    },
+  };
+
+  // ── CM2 depth: the right triangle's area, the box's volume ────────────
+  // aireTriangle (CM2, number-check): a right triangle on squared paper (1 square = 1 cm²), its legs along
+  // the lines; `rect: true` also draws the rectangle it is half of, dashed. The area: a × b ÷ 2 (« 7,5 »).
+  // params: legs ([2, 8]), rect (true), turn (0–3 quarter turns: where the right angle is)
+  generators.aireTriangle = {
+    generate(params = {}) {
+      const [lo, hi] = params.legs || [2, 8];
+      const a = rand(lo, hi);
+      let b;
+      do b = rand(lo, Math.min(hi, 6));
+      while (b === a && hi > lo);
+      const U = 22;
+      const turn = params.turn ?? rand(0, 3);
+      const W = (a + 2) * U;
+      const H = (b + 2) * U;
+      // the right angle at one corner of the a × b rectangle
+      const C = [
+        [1, 1],
+        [1 + a, 1],
+        [1 + a, 1 + b],
+        [1, 1 + b],
+      ];
+      const k = turn % 4;
+      const tri = [C[k], C[(k + 1) % 4], C[(k + 3) % 4]].map(([x, y]) => [x * U, y * U]);
+      let grid = '';
+      for (let x = 0; x <= a + 2; x++) grid += `<line x1="${x * U}" y1="0" x2="${x * U}" y2="${H}"/>`;
+      for (let y = 0; y <= b + 2; y++) grid += `<line x1="0" y1="${y * U}" x2="${W}" y2="${y * U}"/>`;
+      const rect =
+        params.rect === false
+          ? ''
+          : `<rect x="${U}" y="${U}" width="${a * U}" height="${b * U}" fill="none" stroke="var(--cs)" stroke-width="2" stroke-dasharray="6,4"/>`;
+      const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${Math.round(W * 1.9)}px" xmlns="http://www.w3.org/2000/svg" data-tri="${a},${b}" role="img" aria-label="Un triangle rectangle sur du papier quadrillé"><g stroke="var(--cs)" stroke-opacity="0.35" stroke-width="1">${grid}</g>${rect}<polygon points="${tri
+        .map((p) => p.join(','))
+        .join(
+          ' '
+        )}" fill="var(--p)" fill-opacity="0.3" stroke="var(--p)" stroke-width="3" stroke-linejoin="round"/></svg>`;
+      const area = (a * b) / 2;
+      return {
+        type: 'number-check',
+        bodyFirst: true,
+        body: `<div style="display:flex;justify-content:center">${svg}</div><p>Un carreau mesure 1 cm². ${params.rect === false ? '' : 'Le triangle est la moitié du rectangle en pointillés.'}</p>`,
+        operation: 'Aire__du__triangle__=__?__cm²',
+        answers: [String(area).replace('.', ',')],
+      };
+    },
+  };
+
+  // volumePave (CM2, number-check): a box drawn in perspective with its length, width and height in cm;
+  // ask volume (L × l × h, cm³) or hauteur (the volume and two lengths given: the third). params: ask
+  // ('volume' | 'hauteur', or a list), dims ([2, 9])
+  generators.volumePave = {
+    generate(params = {}) {
+      const ask = randItem([].concat(params.ask ?? 'volume'));
+      const [lo, hi] = params.dims || [2, 9];
+      const L = rand(Math.max(lo, 3), hi);
+      const l = rand(lo, Math.min(hi, 6));
+      const h = rand(lo, Math.min(hi, 6));
+      const u = 16;
+      const dx = l * u * 0.6;
+      const dy = l * u * 0.4;
+      const x0 = 8;
+      const y0 = 8 + dy;
+      const W = x0 + L * u + dx + 60;
+      const Hh = y0 + h * u + 30;
+      const front = `<rect x="${x0}" y="${y0}" width="${L * u}" height="${h * u}" fill="var(--p)" fill-opacity="0.18" stroke="var(--p)" stroke-width="2"/>`;
+      const top = `<polygon points="${x0},${y0} ${x0 + dx},${y0 - dy} ${x0 + L * u + dx},${y0 - dy} ${x0 + L * u},${y0}" fill="var(--p)" fill-opacity="0.3" stroke="var(--p)" stroke-width="2"/>`;
+      const side = `<polygon points="${x0 + L * u},${y0} ${x0 + L * u + dx},${y0 - dy} ${x0 + L * u + dx},${y0 - dy + h * u} ${x0 + L * u},${y0 + h * u}" fill="var(--p)" fill-opacity="0.4" stroke="var(--p)" stroke-width="2"/>`;
+      const F = 'font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="var(--ct)"';
+      const labels =
+        `<text x="${x0 + (L * u) / 2}" y="${y0 + h * u + 18}" text-anchor="middle" ${F}>${L} cm</text>` +
+        `<text x="${x0 + L * u + dx / 2 + 6}" y="${y0 + h * u - dy / 2 + 14}" ${F}>${l} cm</text>` +
+        (ask === 'hauteur'
+          ? `<text x="${x0 + L * u + dx + 6}" y="${y0 - dy + (h * u) / 2 + 5}" ${F}>?</text>`
+          : `<text x="${x0 + L * u + dx + 6}" y="${y0 - dy + (h * u) / 2 + 5}" ${F}>${h} cm</text>`);
+      const svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="max-width:${Math.round(W * 1.8)}px" xmlns="http://www.w3.org/2000/svg" data-box="${L},${l},${h}" data-ask="${ask}" role="img" aria-label="Un pavé droit">${front}${top}${side}${labels}</svg>`;
+      const V = L * l * h;
+      if (ask === 'hauteur')
+        return {
+          type: 'number-check',
+          bodyFirst: true,
+          body: `<div style="display:flex;justify-content:center">${svg}</div><p>Le volume de ce pavé est de <strong>${V} cm³</strong>.</p>`,
+          operation: 'Sa__hauteur__est__de__?__cm.',
+          answers: [String(h)],
+        };
+      return {
+        type: 'number-check',
+        bodyFirst: true,
+        body: `<div style="display:flex;justify-content:center">${svg}</div>`,
+        operation: 'Volume__du__pavé__=__?__cm³',
+        answers: [String(V)],
+      };
+    },
+  };
+
+  // ── ecrireProgramme ──────────────────────────────────────────────────────
+  // ecrireProgramme (CM1–CM2, story-steps build): a figure is drawn step by step; the step in colour is
+  // written as a programme instruction from word pills (« Trace » « la perpendiculaire » « à (AB) »
+  // « passant par A »). Look-alike pills: segment / droite and [AB] / (AB), perpendiculaire / parallèle,
+  // the other point, the other length, carré / rectangle, longueur / largeur, milieu / centre, côté /
+  // diagonale — each wrong sentence gets a hint that says what the drawing shows. The trace lines keep
+  // the programme written so far. data-geo on each drawing (points in cm, the elements drawn before and the
+  // ones in colour) lets scripts/lib/programmes.js check every sentence against the figure.
+  // params: figures (triangleRectangle, milieuCercle, parallele, perpendiculaire, carreDiagonales,
+  // rectangleCercle; all by default)
+  const PROG_FIGURES = {
+    // [AB] a cm, the perpendicular at A, C at b cm of A on it, [BC]
+    triangleRectangle() {
+      const [A, B, C] = randItem([
+        ['A', 'B', 'C'],
+        ['E', 'F', 'G'],
+        ['R', 'S', 'T'],
+      ]);
+      const a = rand(4, 7);
+      const b = randItem([2, 3, 4].filter((x) => x !== a));
+      const s = randItem([1, -1]); // B on the right or the left
+      const pts = { [A]: [0, 0], [B]: [s * a, 0], [C]: [0, b] };
+      return {
+        pts,
+        steps: [
+          {
+            chunks: ['Trace', 'un segment', `[${A}${B}]`, `de ${a} cm`],
+            wrong: [
+              [1, 'une droite', `Ce qui est tracé s’arrête en ${A} et en ${B} : c’est un segment.`],
+              [2, `(${A}${B})`, `(${A}${B}), c’est une droite : elle ne s’arrête pas. Le segment s’écrit [${A}${B}].`],
+              [3, `de ${b} cm`, `Regarde la mesure écrite sur le segment.`],
+            ],
+            draw: [{ t: 'seg', a: A, b: B, len: a }],
+          },
+          {
+            chunks: ['Trace', 'la perpendiculaire', `à (${A}${B})`, `passant par ${A}`],
+            wrong: [
+              [1, 'la parallèle', `Elle fait un angle droit avec (${A}${B}) : c’est une perpendiculaire.`],
+              [3, `passant par ${B}`, `Regarde où elle coupe (${A}${B}) : en ${A}.`],
+            ],
+            draw: [
+              { t: 'line', a: A, dir: [0, 1], from: -1, to: b + 1.3 },
+              { t: 'right', at: A, u: [s, 0], v: [0, 1] },
+            ],
+          },
+          {
+            chunks: ['Place', `le point ${C}`, 'sur cette droite', `à ${b} cm de ${A}`],
+            free: [2, 3],
+            wrong: [
+              [3, `à ${b} cm de ${B}`, `${C} est sur la droite qui passe par ${A} : on mesure à partir de ${A}.`],
+              [3, `à ${a} cm de ${A}`, `Regarde la mesure écrite entre ${A} et ${C}.`],
+            ],
+            draw: [
+              { t: 'point', a: C },
+              { t: 'len', a: A, b: C, len: b },
+            ],
+          },
+          {
+            chunks: ['Trace', 'le segment', `[${B}${C}]`],
+            wrong: [
+              [2, `(${B}${C})`, `(${B}${C}), c’est une droite : elle ne s’arrête pas. Le segment s’écrit [${B}${C}].`],
+              [2, `[${A}${C}]`, `Le segment en couleur relie ${B} et ${C}.`],
+            ],
+            draw: [{ t: 'seg', a: B, b: C }],
+          },
+        ],
+      };
+    },
+    // [EF] a cm, its midpoint M, the circle of centre M and radius a / 2
+    milieuCercle() {
+      const [E, F, M] = randItem([
+        ['A', 'B', 'M'],
+        ['E', 'F', 'I'],
+        ['R', 'S', 'O'],
+      ]);
+      const a = randItem([4, 6, 8]);
+      const r = a / 2;
+      const pts = { [E]: [0, 0], [F]: [a, 0], [M]: [r, 0] };
+      return {
+        pts,
+        steps: [
+          {
+            chunks: ['Trace', 'un segment', `[${E}${F}]`, `de ${a} cm`],
+            wrong: [
+              [1, 'une droite', `Ce qui est tracé s’arrête en ${E} et en ${F} : c’est un segment.`],
+              [2, `(${E}${F})`, `(${E}${F}), c’est une droite : elle ne s’arrête pas. Le segment s’écrit [${E}${F}].`],
+              [3, `de ${r} cm`, `Regarde la mesure écrite sous le segment.`],
+            ],
+            draw: [{ t: 'seg', a: E, b: F, len: a, at: 0.25 }], // the midpoint stays free
+          },
+          {
+            chunks: ['Place', `le milieu ${M}`, `de [${E}${F}]`],
+            wrong: [
+              [1, `le centre ${M}`, `Sur un segment, le point à égale distance des deux bouts s’appelle le milieu.`],
+            ],
+            draw: [
+              { t: 'point', a: M },
+              { t: 'ticks', a: E, b: F },
+            ],
+          },
+          {
+            chunks: ['Trace', 'le cercle', `de centre ${M}`, `et de rayon ${r} cm`],
+            wrong: [
+              [
+                3,
+                `et de rayon ${a} cm`,
+                `${a} cm, c’est le diamètre [${E}${F}]. Le rayon va du centre ${M} au cercle : la moitié.`,
+              ],
+              [2, `de centre ${E}`, `Le centre du cercle est au milieu du segment : c’est ${M}.`],
+            ],
+            draw: [{ t: 'circle', c: M, r, len: r }],
+          },
+        ],
+      };
+    },
+    // a line (d), A not on it, the parallel to (d) through A
+    parallele() {
+      const P = randItem(['A', 'E', 'K']);
+      const tilt = randItem([-0.25, -0.15, 0.15, 0.25]);
+      const pts = { [P]: [3, 2.2 + tilt * 3] };
+      return {
+        pts,
+        lines: { d: { p: [0, 0], dir: [1, tilt] } },
+        steps: [
+          {
+            chunks: ['Trace', 'une droite', '(d)'],
+            wrong: [[1, 'un segment', 'Elle ne s’arrête pas : c’est une droite.']],
+            draw: [{ t: 'line', name: 'd', from: -0.8, to: 7 }],
+          },
+          {
+            chunks: ['Place', `un point ${P}`, 'qui n’est pas sur (d)'],
+            wrong: [[2, 'sur (d)', `Regarde bien : ${P} n’est pas sur la droite (d).`]],
+            draw: [{ t: 'point', a: P }],
+          },
+          {
+            chunks: ['Trace', 'la parallèle', 'à (d)', `passant par ${P}`],
+            wrong: [[1, 'la perpendiculaire', 'Les deux droites ne se coupent jamais : ce sont des parallèles.']],
+            draw: [{ t: 'line', a: P, dir: [1, tilt], from: -3.8, to: 4 }],
+          },
+        ],
+      };
+    },
+    // a line (d), A not on it, the perpendicular to (d) through A, H where it cuts (d)
+    perpendiculaire() {
+      const [P, H] = randItem([
+        ['A', 'H'],
+        ['E', 'K'],
+        ['M', 'H'],
+      ]);
+      const tilt = randItem([-0.2, -0.1, 0.1, 0.2]);
+      const n = Math.hypot(1, tilt);
+      const foot = [3.2, 3.2 * tilt];
+      const h = 2.4;
+      const pts = { [P]: [foot[0] - (tilt / n) * h, foot[1] + (1 / n) * h], [H]: foot };
+      return {
+        pts,
+        lines: { d: { p: [0, 0], dir: [1, tilt] } },
+        lab: { [P]: [1, 0.3], [H]: [1, -1] }, // beside the perpendicular, not on it
+        steps: [
+          {
+            chunks: ['Trace', 'une droite', '(d)'],
+            wrong: [[1, 'un segment', 'Elle ne s’arrête pas : c’est une droite.']],
+            draw: [{ t: 'line', name: 'd', from: -0.8, to: 7 }],
+          },
+          {
+            chunks: ['Place', `un point ${P}`, 'qui n’est pas sur (d)'],
+            wrong: [[2, 'sur (d)', `Regarde bien : ${P} n’est pas sur la droite (d).`]],
+            draw: [{ t: 'point', a: P }],
+          },
+          {
+            chunks: ['Trace', 'la perpendiculaire', 'à (d)', `passant par ${P}`],
+            wrong: [[1, 'la parallèle', 'Elle coupe (d) en faisant un angle droit : c’est une perpendiculaire.']],
+            draw: [
+              { t: 'line', a: P, dir: [-tilt / n, 1 / n], from: -h - 1, to: 1 },
+              { t: 'right', at: H, u: [1 / n, tilt / n], v: [-tilt / n, 1 / n] },
+            ],
+          },
+          {
+            chunks: ['Place', `le point ${H}`, 'où elle coupe (d)'],
+            wrong: [[1, `le point ${P}`, `${P} est déjà placé. Le point en couleur s’appelle ${H}.`]],
+            draw: [{ t: 'point', a: H }],
+          },
+        ],
+      };
+    },
+    // a square ABCD, its diagonals, O where they cross, the circle of centre O through A
+    carreDiagonales() {
+      const [A, B, C, D] = randItem(['ABCD', 'EFGH', 'RSTU']).split('');
+      const c = rand(3, 5);
+      const pts = { [A]: [0, 0], [B]: [c, 0], [C]: [c, c], [D]: [0, c], O: [c / 2, c / 2] };
+      return {
+        pts,
+        steps: [
+          {
+            chunks: ['Trace', `un carré ${A}${B}${C}${D}`, `de ${c} cm de côté`],
+            wrong: [[1, `un rectangle ${A}${B}${C}${D}`, 'Les quatre côtés ont la même longueur : c’est un carré.']],
+            draw: [{ t: 'poly', v: [A, B, C, D], len: c }],
+          },
+          {
+            chunks: ['Trace', 'les diagonales', `[${A}${C}] et [${B}${D}]`],
+            wrong: [
+              [
+                2,
+                `[${A}${B}] et [${C}${D}]`,
+                `[${A}${B}] et [${C}${D}] sont des côtés. Les diagonales relient les sommets opposés.`,
+              ],
+              [1, 'les côtés', 'Les segments en couleur relient les sommets opposés : ce sont les diagonales.'],
+            ],
+            draw: [
+              { t: 'seg', a: A, b: C },
+              { t: 'seg', a: B, b: D },
+            ],
+          },
+          {
+            chunks: ['Place', 'le point O', 'au croisement', 'des diagonales'],
+            wrong: [[3, 'des côtés', 'O est là où les diagonales se coupent.']],
+            draw: [{ t: 'point', a: 'O' }],
+          },
+          {
+            chunks: ['Trace', 'le cercle', 'de centre O', `qui passe par ${A}`],
+            wrong: [[2, `de centre ${A}`, `Le centre du cercle est au croisement des diagonales : c’est O.`]],
+            draw: [{ t: 'circle', c: 'O', through: A }],
+          },
+        ],
+      };
+    },
+    // a rectangle ABCD, the diagonal [AC], its midpoint O, the circle of centre O through A
+    rectangleCercle() {
+      const [A, B, C, D] = randItem(['ABCD', 'EFGH', 'RSTU']).split('');
+      const L = rand(5, 7);
+      const l = randItem([2, 3, 4]);
+      const pts = { [A]: [0, 0], [B]: [L, 0], [C]: [L, l], [D]: [0, l], O: [L / 2, l / 2] };
+      return {
+        pts,
+        steps: [
+          {
+            chunks: ['Trace', `un rectangle ${A}${B}${C}${D}`, `de longueur ${L} cm`, `et de largeur ${l} cm`],
+            wrong: [
+              [1, `un carré ${A}${B}${C}${D}`, 'Les côtés n’ont pas tous la même longueur : c’est un rectangle.'],
+              [2, `de longueur ${l} cm`, 'La longueur, c’est le plus grand côté.'],
+            ],
+            draw: [{ t: 'poly', v: [A, B, C, D], len: L, wid: l }],
+          },
+          {
+            chunks: ['Trace', 'la diagonale', `[${A}${C}]`],
+            wrong: [
+              [2, `[${B}${D}]`, `La diagonale en couleur relie ${A} et ${C}.`],
+              [1, 'le côté', `[${A}${C}] relie deux sommets opposés : c’est une diagonale.`],
+            ],
+            draw: [{ t: 'seg', a: A, b: C }],
+          },
+          {
+            chunks: ['Place', 'le milieu O', `de [${A}${C}]`],
+            wrong: [
+              [1, 'le centre O', 'Sur un segment, le point à égale distance des deux bouts s’appelle le milieu.'],
+            ],
+            draw: [
+              { t: 'point', a: 'O' },
+              { t: 'ticks', a: A, b: C },
+            ],
+          },
+          {
+            chunks: ['Trace', 'le cercle', 'de centre O', `qui passe par ${A}`],
+            wrong: [[2, `de centre ${A}`, 'Le centre du cercle est le milieu O de la diagonale.']],
+            draw: [{ t: 'circle', c: 'O', through: A }],
+          },
+        ],
+      };
+    },
+  };
+
+  // the figure up to step k (the step k in colour); a viewBox that holds the whole figure, so that it stays
+  // in place from step to step
+  function progSvg(fig, k) {
+    const U = 30;
+    const P = (name) => fig.pts[name];
+    const lineEnds = (e) => {
+      const L = e.name ? fig.lines[e.name] : { p: P(e.a), dir: e.dir };
+      const n = Math.hypot(...L.dir);
+      const u = [L.dir[0] / n, L.dir[1] / n];
+      return [
+        [L.p[0] + u[0] * e.from, L.p[1] + u[1] * e.from],
+        [L.p[0] + u[0] * e.to, L.p[1] + u[1] * e.to],
+      ];
+    };
+    const radius = (e) => e.r ?? Math.hypot(P(e.through)[0] - P(e.c)[0], P(e.through)[1] - P(e.c)[1]);
+    // the box of the whole figure
+    const xs = [];
+    const ys = [];
+    const add = ([x, y]) => (xs.push(x), ys.push(y));
+    Object.values(fig.pts).forEach(add);
+    for (const st of fig.steps)
+      for (const e of st.draw) {
+        if (e.t === 'line') lineEnds(e).forEach(add);
+        if (e.t === 'circle') {
+          const [cx, cy] = P(e.c);
+          const r = radius(e);
+          add([cx - r, cy - r]);
+          add([cx + r, cy + r]);
+        }
+      }
+    const [mx, my] = [1.4, 0.9]; // room for the labels
+    const [x0, x1, y0, y1] = [Math.min(...xs) - mx, Math.max(...xs) + mx, Math.min(...ys) - my, Math.max(...ys) + my];
+    const X = (x) => +((x - x0) * U).toFixed(1);
+    const Y = (y) => +((y1 - y) * U).toFixed(1);
+    const W = X(x1);
+    const H = Y(y0);
+    const mid = [(x0 + x1) / 2, (y0 + y1) / 2];
+    const ACC = 'var(--a, #f59e0b)';
+    const T = (x, y, t, col = 'currentColor') =>
+      `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="700" fill="${col}">${t}</text>`;
+    let out = '';
+    const labels = new Set();
+    const label = (name, col) => {
+      if (labels.has(name)) return;
+      labels.add(name);
+      const [x, y] = P(name);
+      let dx = x - mid[0];
+      let dy = y - mid[1];
+      let n = Math.hypot(dx, dy);
+      if (n < 0.3) [dx, dy, n] = [0, -1, 1]; // a point in the middle: its name below
+      if (fig.lab && fig.lab[name]) [dx, dy, n] = [...fig.lab[name], Math.hypot(...fig.lab[name])];
+      dx /= n;
+      dy /= n;
+      out += T(X(x + dx * 0.42), Y(y + dy * 0.42), name, col);
+    };
+    const lenText = (a, b, text, col, at = 0.5, inside = false) => {
+      const [p, q] = [P(a), P(b)];
+      const [mx, my] = [p[0] + (q[0] - p[0]) * at, p[1] + (q[1] - p[1]) * at];
+      let [nx, ny] = [-(q[1] - p[1]), q[0] - p[0]];
+      const n = Math.hypot(nx, ny);
+      [nx, ny] = [nx / n, ny / n];
+      if ((mx - mid[0]) * nx + (my - mid[1]) * ny < 0 !== inside) [nx, ny] = [-nx, -ny]; // outside the figure
+      const off = 0.4 + 0.5 * Math.abs(nx); // « 2 cm » beside an upright side needs more room
+      out += T(X(mx + nx * off), Y(my + ny * off), `${text}\u00a0cm`, col);
+    };
+    const geo = { pts: fig.pts, lines: fig.lines || {}, old: [], cur: [] };
+    fig.steps.slice(0, k + 1).forEach((st, i) => {
+      const now = i === k;
+      const col = now ? ACC : 'currentColor';
+      const sw = now ? 3 : 1.8;
+      for (const e of st.draw) {
+        (now ? geo.cur : geo.old).push(e);
+        if (e.t === 'seg') {
+          out += `<line x1="${X(P(e.a)[0])}" y1="${Y(P(e.a)[1])}" x2="${X(P(e.b)[0])}" y2="${Y(P(e.b)[1])}" stroke="${col}" stroke-width="${sw}" stroke-linecap="round"/>`;
+          if (e.len) lenText(e.a, e.b, e.len, col, e.at);
+        } else if (e.t === 'line') {
+          const [p, q] = lineEnds(e);
+          out += `<line x1="${X(p[0])}" y1="${Y(p[1])}" x2="${X(q[0])}" y2="${Y(q[1])}" stroke="${col}" stroke-width="${sw}"/>`;
+          if (e.name) out += T(X(q[0]) - 6, Y(q[1]) - 12, `(${e.name})`, col);
+        } else if (e.t === 'poly') {
+          const v = e.v.map(P);
+          out += `<polygon points="${v.map(([x, y]) => `${X(x)},${Y(y)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+          for (let j = 0; j < 4; j++) {
+            const [a, b, c] = [v[(j + 3) % 4], v[j], v[(j + 1) % 4]];
+            const s = 0.32;
+            const u = [
+              (a[0] - b[0]) / Math.hypot(a[0] - b[0], a[1] - b[1]),
+              (a[1] - b[1]) / Math.hypot(a[0] - b[0], a[1] - b[1]),
+            ];
+            const w = [
+              (c[0] - b[0]) / Math.hypot(c[0] - b[0], c[1] - b[1]),
+              (c[1] - b[1]) / Math.hypot(c[0] - b[0], c[1] - b[1]),
+            ];
+            out += `<polyline points="${X(b[0] + u[0] * s)},${Y(b[1] + u[1] * s)} ${X(b[0] + (u[0] + w[0]) * s)},${Y(b[1] + (u[1] + w[1]) * s)} ${X(b[0] + w[0] * s)},${Y(b[1] + w[1] * s)}" fill="none" stroke="${col}" stroke-width="1.2"/>`;
+          }
+          lenText(e.v[0], e.v[1], e.len, col);
+          if (e.wid) lenText(e.v[3], e.v[0], e.wid, col, 0.5, true); // inside: the circle passes outside
+          e.v.forEach((nm) => label(nm, col));
+        } else if (e.t === 'circle') {
+          const r = radius(e);
+          out += `<circle cx="${X(P(e.c)[0])}" cy="${Y(P(e.c)[1])}" r="${(r * U).toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}"/>`;
+          if (e.len) {
+            const [cx, cy] = P(e.c);
+            const [ex, ey] = [cx + r * Math.SQRT1_2, cy - r * Math.SQRT1_2];
+            out += `<line x1="${X(cx)}" y1="${Y(cy)}" x2="${X(ex)}" y2="${Y(ey)}" stroke="${col}" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+            out += T(X(cx + r * 0.354 + 0.42), Y(cy - r * 0.354 + 0.32), `${e.len}\u00a0cm`, col);
+          }
+        } else if (e.t === 'right') {
+          const s = 0.32;
+          const [ax, ay] = P(e.at);
+          out += `<polyline points="${X(ax + e.u[0] * s)},${Y(ay + e.u[1] * s)} ${X(ax + (e.u[0] + e.v[0]) * s)},${Y(ay + (e.u[1] + e.v[1]) * s)} ${X(ax + e.v[0] * s)},${Y(ay + e.v[1] * s)}" fill="none" stroke="${col}" stroke-width="1.4"/>`;
+        } else if (e.t === 'len') {
+          lenText(e.a, e.b, e.len, col);
+        } else if (e.t === 'ticks') {
+          // equal-length codes on both halves
+          const [p, q] = [P(e.a), P(e.b)];
+          for (const f of [0.25, 0.75]) {
+            const [cx, cy] = [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+            const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+            const [nx, ny] = [(-(q[1] - p[1]) / d) * 0.16, ((q[0] - p[0]) / d) * 0.16];
+            out += `<line x1="${X(cx - nx)}" y1="${Y(cy - ny)}" x2="${X(cx + nx)}" y2="${Y(cy + ny)}" stroke="${col}" stroke-width="1.6"/>`;
+          }
+        }
+        if (e.t === 'point') {
+          const [x, y] = P(e.a);
+          const d = 4;
+          out += `<path d="M${X(x) - d} ${Y(y) - d} L${X(x) + d} ${Y(y) + d} M${X(x) - d} ${Y(y) + d} L${X(x) + d} ${Y(y) - d}" stroke="${col}" stroke-width="2"/>`;
+        }
+        // the points the element names, labelled once (in colour when they appear)
+        for (const nm of [e.a, e.b, e.c].filter((x) => typeof x === 'string' && fig.pts[x])) {
+          if (e.t === 'seg' || e.t === 'point' || e.t === 'len' || e.t === 'circle' || e.t === 'ticks') {
+            if (e.t === 'len' || e.t === 'ticks') continue;
+            label(nm, col);
+          }
+        }
+      }
+    });
+    return (
+      `<svg viewBox="0 0 ${W} ${H}" width="${W}" class="max-w-full h-auto" style="max-height:min(230px,30vh)" role="img" aria-label="La figure, l’étape ${k + 1} en couleur" data-geo='${JSON.stringify(geo).replace(/'/g, '&#39;')}'>` +
+      out +
+      `</svg>`
+    );
+  }
+
+  generators.ecrireProgramme = {
+    generate(params = {}) {
+      const names = [].concat(params.figures ?? Object.keys(PROG_FIGURES));
+      const fig = PROG_FIGURES[randItem(names)]();
+      const stages = fig.steps.map((st, k) => {
+        const join = (cs) => cs.join(' ');
+        const answers = [join(st.chunks)];
+        if (st.free) {
+          const cs = st.chunks.slice();
+          const [i, j] = st.free;
+          [cs[i], cs[j]] = [cs[j], cs[i]];
+          answers.push(join(cs));
+        }
+        const traps = st.wrong.map(([i, pill, hint]) => ({
+          answer: join(st.chunks.map((c, j) => (j === i ? pill : c))),
+          hint,
+        }));
+        return {
+          html: `<div class="not-prose flex justify-center">${progSvg(fig, k)}</div>`,
+          ask: {
+            kind: 'build',
+            text: `Étape ${k + 1}\u00a0: écris ce qui est en couleur.`,
+            pills: shuffle([...st.chunks, ...st.wrong.map((w) => w[1])]),
+            answers,
+            traps,
+            end: '.',
+            placeholder: `${st.chunks[0]}…`,
+            hint: 'Regarde bien la figure en couleur : quel mot dit exactement ce qui est tracé ?',
+            done: '{}',
+          },
+        };
+      });
+      return { type: 'story-steps', title: 'Écris le programme de construction', ss: { prose: true, stages } };
     },
   };
 

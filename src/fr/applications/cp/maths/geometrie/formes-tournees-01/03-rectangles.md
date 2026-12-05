@@ -6,5 +6,5 @@ params:
   target: rectangle
   turn: some
   among: [triangle, losange, trapeze, disque]
-repeat: 3
+repeat: 2
 ---

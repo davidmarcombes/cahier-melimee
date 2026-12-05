@@ -2,7 +2,7 @@
 type: fraction-op
 title: "Calcule"
 generator: fractionDessin
-repeat: 10
+repeat: 3
 params:
   mode: multiple
   op: mixed

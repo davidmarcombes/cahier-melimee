@@ -2,7 +2,7 @@
 type: sequence
 title: "Complète la suite."
 generator: suitesHoraires
-repeat: 10
+repeat: 6
 params:
   interval: 60
   blanks: 1

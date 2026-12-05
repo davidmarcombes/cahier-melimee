@@ -2,7 +2,7 @@
 type: tile-select
 title: "Coche les expressions égales"
 generator: "egalitesFractions"
-repeat: 10
+repeat: 6
 params:
   minInt: 1
   maxInt: 8

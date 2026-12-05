@@ -78,6 +78,7 @@ const VERBOSE = flags.verbose === true || COUNT === 1; // print prompts + raw re
 // count-objects, number-hunt) are handled as SKIP inside buildPrompt.
 const LLM_TYPES = new Set([
   'problem',
+  'story-steps',
   'number-check',
   'true-false',
   'mcq',
@@ -462,6 +463,8 @@ function buildPrompt({ data, body }) {
           Array.isArray(data.table.headers) &&
             `Colonnes: ${data.table.headers.map((h) => strip(String(h))).join(' | ')}`,
           ...data.table.rows.map((r) => r.map(cell).join(' | ')),
+          data.table.area &&
+            `Modèle du rectangle : ${data.table.area.a} × ${data.table.area.b} = somme des cases = ${cell(data.table.area.total)}`,
         ]
           .filter(Boolean)
           .join('\n');
@@ -962,6 +965,32 @@ function buildPrompt({ data, body }) {
         title && `Consigne: ${title}`,
         (data.body || body) && `Énoncé: ${strip(data.body || body)}`,
         `Résultat attendu: ${dbk.op === '-' ? `${dbk.a} − ${dbk.b}` : `${dbk.a} + ${dbk.b}`}. Vérifie le calcul et que la consigne convient au niveau.`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    case 'story-steps': {
+      const ss = data.ss;
+      if (!ss) return null;
+      return [
+        `Type: histoire en étapes — l'élève voit chaque étape de l'histoire et répond à sa question avant de passer à la suivante.`,
+        title && `Consigne: ${title}`,
+        ...ss.stages.map((st, k) => {
+          const a = st.ask;
+          const want =
+            a.kind === 'choice'
+              ? `choix ${a.choices.map((c, i) => `${i === a.answer ? '[✓] ' : ''}${strip(c)}`).join(' | ')}`
+              : a.kind === 'multi'
+                ? `toucher toutes les bonnes : ${a.choices.map((c, i) => `${a.answer.includes(i) ? '[✓] ' : ''}${strip(c)}`).join(' | ')}`
+                : a.kind === 'order'
+                  ? `mettre dans l’ordre : ${a.answer.map((i) => strip(a.choices[i])).join(' → ')}`
+                  : a.kind === 'build'
+                    ? `construire une phrase avec les étiquettes ${a.pills.join(' | ')} — acceptées : ${a.answers.join(' / ')}`
+                    : `réponse ${a.answer}`;
+          return `Étape ${k + 1}: ${strip(st.html)}\n  Question: ${strip(a.text)} — ${want}`;
+        }),
+        `Vérifie chaque étape : la bonne réponse marquée et elle seule, le français, et que l'histoire convient au niveau.`,
       ]
         .filter(Boolean)
         .join('\n');

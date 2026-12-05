@@ -2,7 +2,7 @@
 type: compare
 title: "Place le bon signe."
 generator: comparerOpNombre
-repeat: 10
+repeat: 6
 params:
   ops:
     - div

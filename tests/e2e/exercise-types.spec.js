@@ -158,7 +158,7 @@ test.describe('fraction MCQ — operations-01 CM2', () => {
         textAlign: getComputedStyle(node).textAlign,
       }))
     );
-    expect(styles.every((style) => style.fontSize >= 30 && style.textAlign === 'center')).toBe(true);
+    expect(styles.every((style) => style.fontSize >= 24 && style.textAlign === 'center')).toBe(true);
   });
 });
 

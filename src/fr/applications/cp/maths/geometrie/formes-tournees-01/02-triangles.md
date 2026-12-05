@@ -5,7 +5,7 @@ generator: trouverFormes
 params:
   target: triangle
   turn: all
-repeat: 3
+repeat: 2
 ---
 
 Un triangle a 3 côtés, même quand il est tourné.

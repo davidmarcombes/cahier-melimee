@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: divisionTrou
-repeat: 10
+repeat: 6
 params:
   minDivisor: 11
   maxDivisor: 25

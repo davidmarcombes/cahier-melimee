@@ -2,7 +2,7 @@
 type: fill-table
 title: "Trouve la règle"
 generator: tableEntreeSortie
-repeat: 12
+repeat: 6
 params:
   op: mult
   minK: 3

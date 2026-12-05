@@ -2,7 +2,7 @@
 type: tri-arith
 title: "Retrouve les trois sommets."
 generator: triArith
-repeat: 8
+repeat: 6
 params:
   mode: hard
   min: 10

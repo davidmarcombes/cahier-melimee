@@ -2,7 +2,7 @@
 type: number-check
 title: "Recompose le nombre"
 generator: "recomposerNombre"
-repeat: 10
+repeat: 6
 params:
   min: 3
   max: 4

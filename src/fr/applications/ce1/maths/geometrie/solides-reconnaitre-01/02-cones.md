@@ -2,7 +2,7 @@
 type: tile-select
 title: Les cônes
 generator: trouverSolides
-repeat: 2
+repeat: 1
 params:
   target: cone
   among: [pyramide, cylindre, boule]

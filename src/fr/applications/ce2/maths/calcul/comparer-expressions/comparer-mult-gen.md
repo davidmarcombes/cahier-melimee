@@ -2,7 +2,7 @@
 type: compare
 title: "Place <, = ou > sans calculer."
 generator: compareExpressions
-repeat: 6
+repeat: 3
 params:
   level: mult
   maxFactor: 9

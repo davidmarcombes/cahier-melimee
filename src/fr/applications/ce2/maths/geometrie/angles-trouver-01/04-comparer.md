@@ -4,7 +4,7 @@ title: "Le plus grand angle"
 generator: comparerAngles
 params:
   gap: 30
-repeat: 3
+repeat: 2
 ---
 
 Regarde l'écartement, pas la longueur des côtés.

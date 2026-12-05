@@ -2,7 +2,7 @@
 type: sort
 title: "Classe."
 generator: classerTableau
-repeat: 3
+repeat: 2
 params:
   theme: distances
   count: 6

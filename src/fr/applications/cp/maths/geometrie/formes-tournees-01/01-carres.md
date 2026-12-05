@@ -5,7 +5,7 @@ generator: trouverFormes
 params:
   target: carre
   turn: some
-repeat: 3
+repeat: 2
 ---
 
 Une figure peut être tournée : un carré posé sur sa pointe reste un carré.

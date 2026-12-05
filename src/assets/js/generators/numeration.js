@@ -695,11 +695,12 @@
           .slice(0, count)
           .sort((a, b) => b.value - a.value);
 
-        // Assign non-zero random digits at each chosen position
+        // Assign non-zero digits, all different: « le 9 » of 969 would be at two positions
         let number = 0;
         const digits = {};
-        chosen.forEach((p) => {
-          const d = rand(1, 9);
+        const free = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        chosen.forEach((p, i) => {
+          const d = free[i];
           digits[p.value] = d;
           number = Math.round((number + d * p.value) * 1e6) / 1e6;
         });
@@ -1183,6 +1184,198 @@
 
         return { type: 'tile-select', title, tiles, tileAnswers };
       },
+    },
+  };
+
+  // droiteGrandsNombres (CM2, number-line): large numbers on a graduated line. A line of 10 steps (each
+  // `step`: 10 000, 100 000 or 1 000 000), each step cut in `subdivisions` (1, 2, 5 or 10). mode read: the
+  // number at point A; place: tap where a number goes. params: mode (read | place, or a list), steps, subdivisions
+  const nbsp3 = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+  generators.droiteGrandsNombres = {
+    generate(params = {}) {
+      const mode = randItem([].concat(params.mode ?? ['read', 'place']));
+      const step = randItem([].concat(params.steps ?? [10000, 100000, 1000000]));
+      const sub = randItem([].concat(params.subdivisions ?? [1, 2, 5, 10]));
+      const span = 10 * step;
+      const min = rand(0, 9) * span;
+      const tick = step / sub;
+      const ticks = 10 * sub;
+      const at = rand(1, ticks - 1);
+      const value = min + at * tick;
+      if (value % step === 0 && sub > 1 && Math.random() < 0.7) return generators.droiteGrandsNombres.generate(params);
+      return {
+        type: 'number-line',
+        title:
+          mode === 'read'
+            ? 'Quel nombre le point A indique-t-il\u00a0?'
+            : `Place ${nbsp3(value)} sur la droite graduée.`,
+        body: sub > 1 ? `<p>Chaque intervalle est partagé en ${sub} parts égales.</p>` : '',
+        nl: {
+          mode,
+          min,
+          max: min + span,
+          step,
+          subdivisions: sub > 1 ? sub : 0,
+          value: mode === 'read' ? value : null,
+          label: 'A',
+        },
+        answers: [String(value)],
+      };
+    },
+  };
+
+  // unitesNumeration (CM2): relations between units. mode combien (number-check: « Combien de centaines y
+  // a-t-il dans 45 300 ? » → 453), ecrire (number-check: « 3 millions = ? milliers »), entre (tile-select:
+  // « Touche les nombres compris entre 2 349 000 et 2 351 000 », close look-alikes outside). params: mode
+  const NUM_UNITS = [
+    ['dizaines', 10],
+    ['centaines', 100],
+    ['milliers', 1000],
+    ['dizaines de mille', 10000],
+    ['centaines de mille', 100000],
+    ['millions', 1000000],
+  ];
+  generators.unitesNumeration = {
+    generate(params = {}) {
+      const mode = randItem([].concat(params.mode ?? ['combien', 'ecrire', 'entre']));
+      if (mode === 'combien') {
+        const [name, v] = randItem(NUM_UNITS.slice(1, 4));
+        const n = rand(10 * v, 999999);
+        return {
+          type: 'number-check',
+          title: `Combien de ${name} y a-t-il dans ${nbsp3(n)}\u00a0?`,
+          operation: `Il__y__a__?__${name.replace(/ /g, '__')}.`,
+          answers: [String(Math.floor(n / v))],
+        };
+      }
+      if (mode === 'ecrire') {
+        const i = rand(2, NUM_UNITS.length - 1);
+        const j = rand(0, i - 1);
+        const [big, bv] = NUM_UNITS[i];
+        const [small, sv] = NUM_UNITS[j];
+        const k = rand(2, 9);
+        return {
+          type: 'number-check',
+          title: 'Change d’unité.',
+          operation: `${k}__${big.replace(/ /g, '__')}__=__?__${small.replace(/ /g, '__')}`,
+          answers: [String((k * bv) / sv)],
+        };
+      }
+      // entre: two bounds a thousand (or ten thousand) apart, tiles in and around
+      const w = randItem([1000, 10000]);
+      const lo = rand(100, 9999) * w;
+      const hi = lo + 2 * w;
+      const inside = new Set();
+      while (inside.size < rand(2, 3)) inside.add(lo + rand(1, 2 * w - 1));
+      const outside = [lo - rand(1, w), hi + rand(1, w), lo + 10 * w + rand(1, w), lo - 10 * w + rand(1, w)];
+      const tiles = shuffle([...[...inside].map((n) => ({ n, ok: true })), ...outside.map((n) => ({ n, ok: false }))]);
+      return {
+        type: 'tile-select',
+        title: `Touche les nombres compris entre ${nbsp3(lo)} et ${nbsp3(hi)}.`,
+        tiles: tiles.map(({ n }) => nbsp3(n)),
+        tileAnswers: tiles.map(({ ok }, i) => (ok ? i : -1)).filter((i) => i >= 0),
+      };
+    },
+  };
+
+  // encadrerEntier (CM2, bounding): frame a whole number between two consecutive multiples of a unit —
+  // « Encadre 45 678 entre deux milliers consécutifs » → 45 000 < 45 678 < 46 000. The number is never a
+  // multiple of the unit. params: units (['dizaines', 'centaines', 'milliers', 'dizaines de mille',
+  // 'centaines de mille', 'millions']), max (9 999 999)
+  const FRAME_UNITS = {
+    dizaines: 10,
+    centaines: 100,
+    milliers: 1000,
+    'dizaines de mille': 10000,
+    'centaines de mille': 100000,
+    millions: 1000000,
+  };
+  const groups3 = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+  generators.encadrerEntier = {
+    generate(params = {}) {
+      const names = [].concat(params.units ?? Object.keys(FRAME_UNITS));
+      const name = randItem(names);
+      const u = FRAME_UNITS[name];
+      if (!u) throw new Error(`encadrerEntier: unknown unit ${name}`);
+      const max = params.max ?? 9999999;
+      let n;
+      do n = rand(u + 1, Math.max(u + 2, max));
+      while (n % u === 0);
+      const lo = Math.floor(n / u) * u;
+      return {
+        type: 'bounding',
+        title: `Encadre ce nombre entre deux ${name} consécutifs`,
+        bounding: { number: groups3(n), answers: [groups3(lo), groups3(lo + u)] },
+      };
+    },
+  };
+
+  // ecrireEnLettres (CE1–CM2, story-steps build): a number in digits → its name, built from word pills (one
+  // pill per word between spaces: « quatre-vingt-trois » is one pill, « vingt et un » three). Look-alike
+  // pills test the spelling rules: « cent » / « cents », « quatre-vingt » / « quatre-vingts », « mille »
+  // that never takes an s, « million » / « millions », « soixante-cinq » for « soixante-quinze ». Traditional
+  // spelling (hyphens under a hundred), the one the site writes. params: min (21), max (999), zeros (0.3:
+  // how often the number has zeros inside — 2 005, 30 400), maxPills (12: words + look-alikes)
+  generators.ecrireEnLettres = {
+    generate(params = {}) {
+      const min = params.min ?? 21;
+      const max = params.max ?? 999;
+      for (let tries = 0; tries < 1000; tries++) {
+        let n = rand(min, max);
+        if (Math.random() < (params.zeros ?? 0.3)) {
+          // keep the first digit and one or two others, the rest zeros
+          const d = String(n).split('');
+          const keep = new Set([0, rand(1, d.length - 1)]);
+          n = Number(d.map((x, i) => (keep.has(i) ? x : '0')).join(''));
+          if (n < min) continue;
+        }
+        const words = nombreEnMots(n);
+        const pills = words.split(' ');
+        const look = [];
+        const add = (w) => !pills.includes(w) && !look.includes(w) && look.push(w);
+        // 70–79 / 90–99 read as 60–69 / 80–89 (« soixante-quinze » → « soixante-cinq »)
+        const r = n % 100;
+        if ((r >= 70 && r <= 79 && r !== 71) || r >= 90) {
+          const w = sous100(r - 10);
+          if (!w.includes(' ')) add(w);
+        }
+        for (const w of pills) {
+          if (w === 'cent') add('cents');
+          else if (w === 'cents') add('cent');
+          else if (w === 'mille') add('milles');
+          else if (w === 'million') add('millions');
+          else if (w === 'millions') add('million');
+          else if (w === 'quatre-vingts') add('quatre-vingt');
+          else if (w === 'quatre-vingt') add('quatre-vingts');
+        }
+        // at least two look-alikes: a word of another place (« mille » in a hundreds number…)
+        if (look.length < 2) add(n < 1000 ? 'mille' : n < 1e6 ? 'cent' : 'mille');
+        if (look.length < 2) add(n < 1000 ? 'cents' : 'cents');
+        const all = shuffle([...pills, ...look.slice(0, 3)]);
+        if (all.length > (params.maxPills ?? 12)) continue; // too long to tap
+        return {
+          type: 'story-steps',
+          title: 'Écris le nombre en lettres',
+          ss: {
+            stages: [
+              {
+                html: `<p class="text-center text-4xl sm:text-5xl font-extrabold tracking-wide">${nbsp3(n)}</p>`,
+                ask: {
+                  kind: 'build',
+                  text: 'Touche les mots dans l’ordre pour écrire ce nombre en lettres.',
+                  placeholder: 'Le nombre en lettres…',
+                  pills: all,
+                  answers: [words],
+                  end: '',
+                  hint: 'Lis le nombre tranche par tranche : les milliers, puis les centaines, les dizaines et les unités. Attention aux s !',
+                  done: '{}',
+                },
+              },
+            ],
+          },
+        };
+      }
+      throw new Error('ecrireEnLettres: no number');
     },
   };
 

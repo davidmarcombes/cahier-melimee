@@ -2,7 +2,7 @@
 type: number-check
 title: "Écris en nombre décimal"
 generator: fractionVersDecimal
-repeat: 6
+repeat: 1
 params:
   mode: etape
 ---

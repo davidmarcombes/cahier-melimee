@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: astuceDizaineSup
-repeat: 10
+repeat: 6
 params:
   level: moyen
   op: mix

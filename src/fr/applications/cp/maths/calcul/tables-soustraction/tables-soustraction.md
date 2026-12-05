@@ -2,7 +2,7 @@
 type: number-check
 title: "Calcule"
 generator: "tablesSoustractionCP"
-repeat: 12
+repeat: 6
 params:
   minSub: 0
   maxSub: 9

@@ -2,7 +2,7 @@
 type: number-check
 title: "Ajoute ou enlève 10"
 generator: "ajouterSoustraire10"
-repeat: 10
+repeat: 6
 params:
   min: 1
   max: 89

@@ -3,7 +3,45 @@
     <div class="w-full mb-2" x-html="window[cur.svg.gen](...Object.values(cur.svg.par))"></div>
   </template>
   <div x-show="cur.body" x-html="cur.body" class="prose dark:prose-invert text-sm text-center mb-4 max-w-none text-content-subtle"></div>
-  <div class="overflow-x-auto">
+  <template x-if="cur.table && cur.table.area">
+    <div class="js-table mx-auto w-full max-w-lg space-y-3">
+      <p class="text-center text-2xl font-bold text-content-default" x-text="cur.table.area.a + ' × ' + cur.table.area.b"></p>
+      <div class="flex gap-1.5">
+        <div class="w-10 shrink-0"></div>
+        <template x-for="(c, ci) in cur.table.area.cols" :key="ci">
+          <div :style="ftAreaStyle(ci, 0) + 'min-height: 0'" class="text-center text-lg font-bold text-primary-800 dark:text-primary-200" x-text="c"></div>
+        </template>
+      </div>
+      <template x-for="(row, ri) in cur.table.rows" :key="ri">
+        <div class="flex gap-1.5 items-stretch">
+          <div class="w-10 shrink-0 flex items-center justify-end pr-1 text-lg font-bold text-primary-800 dark:text-primary-200" x-text="row[0].value"></div>
+          <template x-for="(cell, ci) in row.slice(1)" :key="ci">
+            <div :style="ftAreaStyle(ci, ri)" class="flex items-center justify-center rounded-lg border-2" :class="ftAreaColor(ci, ri)">
+              <input type="text" inputmode="numeric" :aria-label="cur.table.area.cols[ci] + ' × ' + row[0].value"
+                     :value="tableInputs[cell.idx] || ''"
+                     @input="tableInputs[cell.idx] = $event.target.value"
+                     @keydown.enter="enterField($el, cell.idx)" :disabled="solved"
+                     class="w-16 min-h-10 coarse:min-h-11 text-center text-base font-bold rounded-lg border-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white dark:bg-slate-800 text-content-default"
+                     :class="{'border-green-500 bg-green-50 dark:bg-green-900/20':solved&&!tableErrors.includes(cell.idx),'border-red-400 bg-red-50 dark:bg-red-900/20':tableErrors.includes(cell.idx),'border-primary-300 dark:border-primary-600':!solved&&!tableErrors.includes(cell.idx)}"
+                     placeholder="?"/>
+            </div>
+          </template>
+        </div>
+      </template>
+      <p class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-2 text-lg font-bold text-content-default">
+        <span x-text="cur.table.area.a + ' × ' + cur.table.area.b + ' ='"></span>
+        <span class="text-content-subtle" x-text="ftAreaSum + ' ='"></span>
+        <input type="text" inputmode="numeric" aria-label="Résultat"
+               :value="tableInputs[cur.table.area.total.idx] || ''"
+               @input="tableInputs[cur.table.area.total.idx] = $event.target.value"
+               @keydown.enter="enterField($el, cur.table.area.total.idx)" :disabled="solved"
+               class="w-20 min-h-10 coarse:min-h-11 text-center text-base font-bold rounded-lg border-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white dark:bg-slate-800 text-content-default"
+               :class="{'border-green-500 bg-green-50 dark:bg-green-900/20':solved&&!tableErrors.includes(cur.table.area.total.idx),'border-red-400 bg-red-50 dark:bg-red-900/20':tableErrors.includes(cur.table.area.total.idx),'border-primary-300 dark:border-primary-600':!solved&&!tableErrors.includes(cur.table.area.total.idx)}"
+               placeholder="?"/>
+      </p>
+    </div>
+  </template>
+  <div class="overflow-x-auto" x-show="!(cur.table && cur.table.area)">
     <table class="w-full border-collapse text-sm">
       <thead x-show="cur.table && cur.table.headers && cur.table.headers.length">
         <tr>

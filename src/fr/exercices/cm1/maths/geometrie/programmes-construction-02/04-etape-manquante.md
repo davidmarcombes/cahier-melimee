@@ -1,0 +1,10 @@
+---
+type: "mcq"
+title: "Quelle étape manque ?"
+choices: ["Trace la perpendiculaire à (AB) passant par B.", "Trace la perpendiculaire à (AB) passant par A.", "Trace le cercle de centre B et de rayon 4 cm.", "Trace la diagonale [AC]."]
+answer: "Trace la perpendiculaire à (AB) passant par B."
+---
+
+<div class="not-prose flex flex-wrap items-center justify-center gap-4"><div class="flex justify-center shrink basis-60"><svg viewBox="0 0 180 170" width="100%" style="max-width:189px;max-height:11rem" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="La figure à construire"><polygon points="30,145 150,145 150,25 30,25" stroke="var(--p)" stroke-width="2.5" fill="none"/><path d="M39,145 L39,136 L30,136" fill="none" stroke="var(--cs)" stroke-width="1.5"/><path d="M141,145 L141,136 L150,136" fill="none" stroke="var(--cs)" stroke-width="1.5"/><path d="M141,25 L141,34 L150,34" fill="none" stroke="var(--cs)" stroke-width="1.5"/><path d="M39,25 L39,34 L30,34" fill="none" stroke="var(--cs)" stroke-width="1.5"/><text x="20" y="161" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="var(--ct)">A</text><text x="160" y="161" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="var(--ct)">B</text><text x="160" y="21" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="var(--ct)">C</text><text x="20" y="21" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="var(--ct)">D</text><text x="90" y="163" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="var(--ct)">4 cm</text></svg></div><ol class="not-prose text-left text-base space-y-1 list-decimal pl-6 grow basis-64 max-w-[22rem]"><li>Trace un segment [AB] de 4 cm.</li><li>……</li><li>Place C sur cette droite, à 4 cm de B.</li><li>Trace la perpendiculaire à (BC) passant par C, et place D à 4 cm de C.</li><li>Trace le segment [DA].</li></ol></div>
+
+Quelle étape **2** permet de construire ce carré ABCD ?

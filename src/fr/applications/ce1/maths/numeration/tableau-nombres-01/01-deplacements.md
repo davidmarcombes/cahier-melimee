@@ -2,7 +2,7 @@
 type: hundred-board
 title: "Où arrives-tu ?"
 generator: tableauNombres
-repeat: 2
+repeat: 1
 params:
   mode: find
   kind: deplacements

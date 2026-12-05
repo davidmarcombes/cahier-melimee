@@ -2,7 +2,7 @@
 type: number-check
 title: "Calcule. Les × et les ÷ d'abord !"
 generator: calculPriorites
-repeat: 8
+repeat: 1
 params:
   mode: [direct, etape, comparer]
   div: true

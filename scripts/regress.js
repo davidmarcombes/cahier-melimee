@@ -91,7 +91,7 @@ async function main() {
   const helperGens = {};
   const genDir = path.join(curDir, 'site', 'assets', 'js', 'generators');
   for (const f of fs.existsSync(genDir)
-    ? fs.readdirSync(genDir).filter((f) => f.endsWith('.js') && !['index.js', '_core.js'].includes(f))
+    ? fs.readdirSync(genDir).filter((f) => f.endsWith('.js') && !['index.js', '_core.js', '_bar.js'].includes(f))
     : []) {
     let mod;
     try {

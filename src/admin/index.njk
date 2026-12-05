@@ -149,6 +149,9 @@ title: Dashboard
                 <th @click="sortBy('difficulty')" :class="sort.col==='difficulty' && 'active'" class="text-left px-3 py-2.5 font-semibold text-slate-500 dark:text-slate-400 cursor-pointer hover:text-slate-700 dark:hover:text-slate-200 whitespace-nowrap select-none">
                   Diff. <span class="sort-icon" x-text="sort.col==='difficulty' ? (sort.dir==='asc' ? '↑' : '↓') : '↕'"></span>
                 </th>
+                <th @click="sortBy('created')" :class="sort.col==='created' && 'active'" title="Création : premier commit de la série, ou date du fichier si plus ancienne. En orange : pas encore commitée." class="text-left px-3 py-2.5 font-semibold text-slate-500 dark:text-slate-400 cursor-pointer hover:text-slate-700 dark:hover:text-slate-200 whitespace-nowrap select-none">
+                  Créée <span class="sort-icon" x-text="sort.col==='created' ? (sort.dir==='asc' ? '↑' : '↓') : '↕'"></span>
+                </th>
                 <th x-show="live" :aria-sort="sort.col==='check' ? (sort.dir==='asc' ? 'ascending' : 'descending') : 'none'" class="text-left px-3 py-2.5 font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
                   <button type="button" @click="sortBy('check')" :class="sort.col==='check' && 'active'" title="Trier : modifiées, puis signalées, puis à faire (les plus risquées d’abord), puis validées"
                           class="font-semibold cursor-pointer hover:text-slate-700 dark:hover:text-slate-200 select-none">
@@ -167,7 +170,7 @@ title: Dashboard
             <tbody>
               <template x-if="filtered.length === 0">
                 <tr>
-                  <td colspan="11" class="px-4 py-8 text-center text-slate-400">Aucun résultat</td>
+                  <td colspan="12" class="px-4 py-8 text-center text-slate-400">Aucun résultat</td>
                 </tr>
               </template>
               <template x-for="row in filtered" :key="row.id">
@@ -211,6 +214,9 @@ title: Dashboard
                   <td class="px-3 py-2 whitespace-nowrap">
                     <span :class="{'text-green-600 dark:text-green-400': row.difficulty === 'facile', 'text-amber-600 dark:text-amber-400': row.difficulty === 'moyen', 'text-red-600 dark:text-red-400': row.difficulty === 'difficile'}" class="text-xs font-medium" x-text="row.difficulty"></span>
                   </td>
+
+                  {# Created (git add date / file birth time) #}
+                  <td class="px-3 py-2 whitespace-nowrap text-xs tabular-nums" :class="row.committed ? 'text-slate-500 dark:text-slate-400' : 'text-amber-600 dark:text-amber-400 font-medium'" :title="row.committed ? '' : 'pas encore commitée'" x-text="row.created"></td>
 
                   {# À vérifier — tick validates the series (5 s undo); the state opens its flags #}
                   <td x-show="live" class="px-3 py-2 align-top">
@@ -336,7 +342,7 @@ function adminDashboard() {
   const DIFFS   = { 1: 'facile', 2: 'moyen', 3: 'difficile' };
   const FOLDERS = { e: 'exercices', a: 'applications', d: 'defis' };
   const KINDS   = { e: 'exercice', a: 'application', d: 'defi' };
-  const CSV_TYPES   = ["","bar-chart","base-10","bounding","calc-chain","checkbox","click-blocks","clock","column-op","compare","compare-groups","convert","coordinate-grid","count-objects","decimal-triple","decomp","drag-sort","fill-table","fraction","fraction-check","fraction-paint","function-machine","inverse-problem","logic-grid","magic-color","matching","maze","mcq","multi","multi-question","number-check","number-hunt","number-line","problem","pyramid","ruler","select","sequence","sort","svg-tiles","thermometer","tile-select","tri-arith","true-false","venn","defi","compare-expressions","estimation","error-analysis","compare-solutions","futoshiki","kenken","numberlink","think-board","guided-problem","bar-model","fact-family","classify","emoji-equations","number-forms","op-triangle","number-strip","grid-board","jump-line","money-pay","fraction-op","memory","ten-frame","compte-est-bon","broken-calc","picross","tangram","strategy-game","target-blocks","hundred-board","dice-game"];
+  const CSV_TYPES   = ["","bar-chart","base-10","bounding","calc-chain","checkbox","click-blocks","clock","column-op","compare","compare-groups","convert","coordinate-grid","count-objects","decimal-triple","decomp","drag-sort","fill-table","fraction","fraction-check","fraction-paint","function-machine","inverse-problem","logic-grid","magic-color","matching","maze","mcq","multi","multi-question","number-check","number-hunt","number-line","problem","pyramid","ruler","select","sequence","sort","svg-tiles","thermometer","tile-select","tri-arith","true-false","venn","defi","compare-expressions","estimation","error-analysis","compare-solutions","futoshiki","kenken","numberlink","think-board","guided-problem","bar-model","fact-family","classify","emoji-equations","number-forms","op-triangle","number-strip","grid-board","jump-line","money-pay","fraction-op","memory","ten-frame","compte-est-bon","broken-calc","picross","tangram","strategy-game","target-blocks","hundred-board","dice-game","story-steps","decimal-blocks","fraction-wall","prob-tree","glisse-nombre","partage","array-grid","balance","prop-table","report-cotes"];
   const CSV_CLASSES = ["A1.1","A1.2","A2.1","A2.2","A2.3","A2.4","A3.1","A3.2","A3.3","A4.1","A4.2","D1.1.1","I1.1.1","I1.1.2","M1.1","M1.2","M1.3","M1.4","M2.1","M2.2","M2.3","M3.1","M3.2","M3.3","N4.2","S1.1.1","S1.1.2","S1.1.3","S1.2.1","S1.2.2","S1.2.3","S1.3.1","S2.1.1","S2.1.2","S2.1.3","S2.1.4","S2.2.1","S2.2.2","S3.1.1","S3.1.2","S3.2.1","S3.2.2","S3.2.3","S4.1.2","S3.1.3"];
 
   return {
@@ -361,7 +367,7 @@ function adminDashboard() {
           const [id, l, , t, title, d, f, ty, cl] = row.split(',');
           const tyIdx = ty !== undefined && ty !== '' ? Number(ty) : -1;
           const clIdx = cl !== undefined && cl !== '' ? Number(cl) : -1;
-          return { id, level: LEVELS[l] || l, topic: t || '', title: title || '', difficulty: DIFFS[d] || d, kind: KINDS[f] || 'exercice', typeKey: CSV_TYPES[tyIdx] || '', classKey: CSV_CLASSES[clIdx] || '', _f: f, path: '', absPath: '', humanStatus: 'pending', humanCoverage: '—', humanDate: '', humanStale: [], mvStatus: 'pending', mvLabel: '', mvTitle: '', mvRank: 1, risk: 0, riskReasons: [], openFlags: [], resolvedFlags: [], check: 'pending', checkRank: 2 };
+          return { id, level: LEVELS[l] || l, topic: t || '', title: title || '', difficulty: DIFFS[d] || d, kind: KINDS[f] || 'exercice', typeKey: CSV_TYPES[tyIdx] || '', classKey: CSV_CLASSES[clIdx] || '', _f: f, path: '', absPath: '', created: '', committed: true, humanStatus: 'pending', humanCoverage: '—', humanDate: '', humanStale: [], mvStatus: 'pending', mvLabel: '', mvTitle: '', mvRank: 1, risk: 0, riskReasons: [], openFlags: [], resolvedFlags: [], check: 'pending', checkRank: 2 };
         });
 
         // Merge devMode enrichment (human/llm/path) if available
@@ -375,7 +381,7 @@ function adminDashboard() {
           } catch(_) {}
           for (const row of base) {
             const e = enrichMap[row.id];
-            if (e) { row.path = e.path || ''; row.absPath = e.absPath || ''; row.humanStatus = e.humanStatus || 'pending'; row.humanCoverage = e.humanCoverage || '—'; row.humanDate = e.humanDate || ''; row.mvStatus = e.mvStatus || 'pending'; row.mvLabel = e.mvLabel || ''; row.mvTitle = e.mvTitle || ''; row.mvRank = e.mvRank ?? 1; row.risk = e.risk ?? 0; row.riskReasons = e.riskReasons || []; }
+            if (e) { row.created = e.created || ''; row.committed = e.committed !== false; row.path = e.path || ''; row.absPath = e.absPath || ''; row.humanStatus = e.humanStatus || 'pending'; row.humanCoverage = e.humanCoverage || '—'; row.humanDate = e.humanDate || ''; row.mvStatus = e.mvStatus || 'pending'; row.mvLabel = e.mvLabel || ''; row.mvTitle = e.mvTitle || ''; row.mvRank = e.mvRank ?? 1; row.risk = e.risk ?? 0; row.riskReasons = e.riskReasons || []; }
           }
         }
 
@@ -580,7 +586,7 @@ function adminDashboard() {
 
     sortBy(col) {
       if (this.sort.col === col) this.sort.dir = this.sort.dir === 'asc' ? 'desc' : 'asc';
-      else { this.sort.col = col; this.sort.dir = 'asc'; }
+      else { this.sort.col = col; this.sort.dir = col === 'created' ? 'desc' : 'asc'; } // newest first
     },
 
     toggleArr(key, val) {

@@ -2,7 +2,7 @@
 type: magic-color
 title: "Colorie les multiples de 8 en bleu, les autres en blanc."
 generator: magicColorGrid
-repeat: 3
+repeat: 1
 params:
   rule: multiples-of
   value: 8

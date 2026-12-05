@@ -2,7 +2,7 @@
 type: clock
 title: "Quelle heure est-il ?"
 generator: lireHeure
-repeat: 8
+repeat: 6
 params:
   step: 60
 ---

@@ -1,0 +1,9 @@
+---
+type: story-steps
+title: "À quoi sert ce nombre ?"
+generator: aQuoiSertCeNombre
+repeat: 1
+params:
+  min: 2
+  max: 50
+---

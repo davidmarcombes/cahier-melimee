@@ -9,7 +9,7 @@ params:
   near: true
   count: 8
   answers: [2, 4]
-repeat: 3
+repeat: 2
 ---
 
 Un rectangle a 4 angles droits. Un carré en a 4 aussi : c’est un rectangle particulier.

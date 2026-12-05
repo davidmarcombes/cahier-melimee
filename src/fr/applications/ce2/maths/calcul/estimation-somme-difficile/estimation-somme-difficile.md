@@ -2,7 +2,7 @@
 type: mcq
 title: "Estime la somme"
 generator: "estimationSomme"
-repeat: 10
+repeat: 6
 params:
   count: 3
   min: 100

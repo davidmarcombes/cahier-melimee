@@ -1052,6 +1052,15 @@ describe('positionChiffre', () => {
       expect(r.mcqChoices[r.mcqAnswer]).toBe(r.answers[0]);
     }
   });
+
+  it('asks about a digit found at one position only (969: which 9?)', () => {
+    for (let i = 0; i < 300; i++) {
+      const r = generators.positionChiffre.generate({ count: 3 + (i % 3) });
+      const shown = r.title.match(/<strong>([^<]+)<\/strong>/)[1].replace(/\D/g, '');
+      const digit = r.title.match(/le <strong>(\d)<\/strong>/)[1];
+      expect(shown.split(digit).length - 1).toBe(1);
+    }
+  });
 });
 
 describe('porteMonnaie', () => {
@@ -1801,6 +1810,9 @@ describe('hasard en images (hasardPossible, hasardComparer, hasardChances, hasar
       ['hasardComparer', [{}, { sameTotal: true }, { trap: true, equal: 0.3 }, { source: 'roue', ask: 'moins' }]],
       ['hasardChances', [{}, { source: 'de' }, { union: true, total: [6, 12] }]],
       ['hasardRanger', [{}, { count: 4, direction: 'desc' }, { source: 'roue', mix: true }]],
+      ['hasardIssues', [{}, { source: 'de' }, { source: 'roue', mix: true }, { source: 'urne', total: [6, 9] }]],
+      ['hasardDeuxIssues', [{}, { source: 'de' }, { source: 'urne', equal: 0 }, { source: 'roue', equal: 1 }]],
+      ['hasardOuPas', [{}, { count: 8 }]],
     ])
       for (const params of sets) for (const e of draws(name, params)) expect(GEN_CHECKS[name](e, params)).toBeNull();
   });
@@ -1924,5 +1936,38 @@ describe('suiteQuarts', () => {
           expect((e.body.match(/<svg\b/g) || []).length).toBe(3);
           expect(e.mcqAnswer).toBeGreaterThanOrEqual(0);
         }
+  });
+});
+
+describe('volumes in unit cubes (volumeCubes, volumeComparer)', () => {
+  const { CUBE_CHECKS } = require('../scripts/lib/cubes.js');
+  it('stacks drawn like compterCubes, a pavé layer by layer, every draw checked', () => {
+    for (const params of [
+      { shape: 'pave' },
+      { shape: 'tas' },
+      {
+        shape: 'pave',
+        couches: true,
+        dims: [
+          [2, 3],
+          [2, 3],
+          [2, 3],
+        ],
+      },
+    ])
+      for (let k = 0; k < 200; k++) expect(CUBE_CHECKS.volumeCubes(generators.volumeCubes.generate(params))).toBeNull();
+    for (let k = 0; k < 200; k++) expect(CUBE_CHECKS.volumeComparer(generators.volumeComparer.generate({}))).toBeNull();
+  });
+  it('a layer drawn differently is refused', () => {
+    const e = generators.volumeCubes.generate({
+      shape: 'pave',
+      couches: true,
+      dims: [
+        [2, 2],
+        [2, 2],
+        [2, 2],
+      ],
+    });
+    expect(CUBE_CHECKS.volumeCubes({ ...e, body: e.body.replace('data-h="11/11"', 'data-h="11/12"') })).not.toBeNull();
   });
 });

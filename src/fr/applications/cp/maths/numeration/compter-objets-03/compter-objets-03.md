@@ -2,7 +2,7 @@
 type: count-objects
 title: "Compter des objets"
 generator: compterObjets
-repeat: 10
+repeat: 6
 params:
   min: 5
   max: 15

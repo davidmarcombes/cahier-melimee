@@ -2,7 +2,7 @@
 type: tile-select
 title: "Décomposer un décimal (millièmes)"
 generator: decomposerDecimal
-repeat: 8
+repeat: 6
 params:
   firstPV: 2
   lastPV: 6

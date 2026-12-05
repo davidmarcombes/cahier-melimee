@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: fractionDuNombre
-repeat: 5
+repeat: 3
 params:
   denominators: [3, 4, 5, 8, 10]
   numerator: 2

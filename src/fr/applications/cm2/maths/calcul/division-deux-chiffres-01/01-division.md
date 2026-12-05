@@ -1,7 +1,7 @@
 ---
 type: multi-question
 generator: divisionEuclidienne
-repeat: 8
+repeat: 6
 params:
   divisors: [11, 12, 13, 14, 15, 16, 18, 20, 21, 24, 25]
   minDividend: 100

@@ -5,7 +5,7 @@ generator: functionMachineCompute
 params:
   min: 5
   max: 20
-repeat: 8
+repeat: 6
 ---
 
 Observe la règle de la machine et trouve le nombre qui sort.

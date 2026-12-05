@@ -2,7 +2,7 @@
 type: number-check
 title: "Calcule le produit."
 generator: multiplierDecimalParEntier
-repeat: 8
+repeat: 6
 params:
   maxDec: 2
   wholeMax: 20

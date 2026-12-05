@@ -2,7 +2,7 @@
 type: tile-select
 title: "Le plus grand ou le plus petit ?"
 generator: comparerNombres
-repeat: 10
+repeat: 6
 params:
   count: 3
   min: 100

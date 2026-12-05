@@ -5,5 +5,5 @@ generator: trouverFormes
 params:
   target: rectangle
   turn: all
-repeat: 3
+repeat: 1
 ---

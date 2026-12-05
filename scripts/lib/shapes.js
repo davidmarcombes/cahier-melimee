@@ -134,7 +134,8 @@ function readAngle(svg) {
   if (pts.length !== 3 || !pts.every((p) => p.length === 2 && p.every(Number.isFinite))) return null;
   const [a, v, b] = pts;
   const [u, w] = [sub(a, v), sub(b, v)];
-  const deg = (Math.acos((u[0] * w[0] + u[1] * w[1]) / (len(u) * len(w))) * 180) / Math.PI;
+  // clamped: a flat angle's rounded points can give a cosine just past −1
+  const deg = (Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1]) / (len(u) * len(w))))) * 180) / Math.PI;
   const offAxis = (d) => {
     const t = ((Math.atan2(d[1], d[0]) * 180) / Math.PI + 360) % 90;
     return Math.min(t, 90 - t) >= 12;

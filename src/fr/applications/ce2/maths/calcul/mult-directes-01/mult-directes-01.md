@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: multiplicationsDirectes
-repeat: 15
+repeat: 6
 params:
   powers:
     - 10

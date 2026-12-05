@@ -2,7 +2,7 @@
 type: mcq
 title: Dans quelle case ?
 generator: planVille
-repeat: 2
+repeat: 1
 params:
   ask: case
 ---

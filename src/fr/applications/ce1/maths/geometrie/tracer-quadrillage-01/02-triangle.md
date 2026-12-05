@@ -7,7 +7,7 @@ params:
   figure: free
   corners: [3, 3]
   box: 3
-repeat: 2
+repeat: 1
 ---
 
 Certains côtés sont penchés : compte les carreaux pour aller d’un coin à l’autre.

@@ -2,7 +2,7 @@
 type: number-check
 title: "Arrondir à la dizaine"
 generator: "arrondirNombre"
-repeat: 10
+repeat: 6
 params:
   order: 1
   magnitude: 2

@@ -2,7 +2,7 @@
 type: number-check
 title: "Complète l’égalité."
 generator: multDivTrou
-repeat: 10
+repeat: 2
 params:
   powers: [10, 100, 1000]
   maxDec: 2

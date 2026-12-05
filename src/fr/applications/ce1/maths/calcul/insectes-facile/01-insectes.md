@@ -2,7 +2,7 @@
 type: number-check
 title: "Compter et calculer"
 generator: comptageInsectes
-repeat: 10
+repeat: 6
 params:
   countMin: 1
   countMax: 5

@@ -6,5 +6,5 @@ params:
   task: shape
   shapes: [rectangle, triangleRectangle]
   side: [2, 5]
-repeat: 3
+repeat: 2
 ---

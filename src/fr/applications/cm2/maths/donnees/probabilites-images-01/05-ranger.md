@@ -5,5 +5,5 @@ generator: hasardRanger
 params:
   count: 4
   mix: true
-repeat: 2
+repeat: 1
 ---

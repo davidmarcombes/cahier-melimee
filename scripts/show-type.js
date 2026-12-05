@@ -116,6 +116,34 @@ const TYPE_SCHEMAS = {
     desc: 'Shared verify button partial for sequence/bounding/convert (not a standalone type)',
   },
   'fraction-paint': { required: [], desc: 'Paint fractions of a shape (not yet in use)' },
+  'fraction-wall': {
+    required: ['generator'],
+    desc: 'Fraction wall: tap true-length unit pieces to fill a target bar n/d',
+  },
+  'prob-tree': {
+    required: ['generator'],
+    desc: 'Probability tree (two steps): fill its « ? » from a palette, or tap the issues that fit an event',
+  },
+  'glisse-nombre': {
+    required: ['generator'],
+    desc: 'Place-value / units table: slide the digits (× ÷ 10, 100, 1 000) or tap the unit for the comma (conversions); tap empty cells for 0',
+  },
+  partage: {
+    required: ['generator'],
+    desc: 'Share objects onto plates or pack them by k, then write quotient and remainder',
+  },
+  'array-grid': {
+    required: ['generator'],
+    desc: 'Objects in rows: tap a cell to make an r × c rectangle (or a rectangle of a given area), or read one',
+  },
+  balance: {
+    required: ['generator'],
+    desc: 'Two-pan balance: put masses on the pan until it is level, then write the mass',
+  },
+  'prop-table': {
+    required: ['generator'],
+    desc: 'Proportionality table with arrows between columns (× k, ÷ k) or rows (coefficient); pick operators, write values',
+  },
   'column-op': {
     required: ['top', 'operation'],
     desc: 'Vertical operation — top, bottom, operation (+/-/×/÷), result "???" (not for ÷: potence built from top ÷ bottom)',
@@ -128,9 +156,17 @@ const TYPE_SCHEMAS = {
     required: [],
     desc: 'Jeu de stratégie contre l’ordinateur — kind (course | allumettes), total, moves ([1, 2]), misere (allumettes: who takes the last loses), smart (0–1: the computer plays its best move this often); the pupil gets the winning seat; or generator jeuStrategie',
   },
+  'report-cotes': {
+    required: ['generator'],
+    desc: 'Périmètre au compas — generator reporterCotes only: tap each side, it is carried onto a line; mode comparer (two figures A / B / the same) | mesurer (one figure, a ruler under the line, the perimeter in cm)',
+  },
   'dice-game': {
     required: ['generator'],
     desc: 'Jeu de dés — generator fermeLaBoite only: Ferme la boîte, tiles (9), dice (2), oneDie (one die once the open tiles make 6 or less)',
+  },
+  'story-steps': {
+    required: ['generator'],
+    desc: 'Histoire en étapes — generator histoireSansNombres (the story without numbers, « who has more? », then the numbers and the question) or trouveLaQuestion (the facts, pick the one question they answer, then answer it): ss.stages[] = {html, ask: {text, kind choice | number | diagram | multi | order, choices, answer, done}}; reading generators in lecture.js (autreSens, phrasesInutiles, ordreHistoire, queDitLaPhrase, calculHistoire, barresUnites, decoupeProbleme, plusieursFacons, trouveErreur, lePlan, inventeQuestion, histoireQuiChange)',
   },
   'hundred-board': {
     required: ['generator'],
@@ -194,7 +230,9 @@ const TEMPLATES = {
   'fraction-check': `type: fraction-check\ntitle: ""\nanswers:\n  - "1"\n  - "3"`,
   'broken-calc': `type: broken-calc\ntitle: "La calculatrice cassée"\ntarget: 47\nbroken: ["7"]\nops: ["+", "−"]`,
   'strategy-game': `type: strategy-game\ntitle: "La course à 20"\nkind: course\ntotal: 20\nmoves: [1, 2]`,
+  'report-cotes': `type: report-cotes\ntitle: "Quel périmètre est le plus long ?"\ngenerator: reporterCotes\nparams:\n  mode: comparer`,
   'dice-game': `type: dice-game\ntitle: "Ferme la boîte"\ngenerator: fermeLaBoite\nparams:\n  tiles: 9\n  oneDie: true`,
+  'story-steps': `type: story-steps\ntitle: "L’histoire sans nombres"\ngenerator: histoireSansNombres\nparams:\n  max: 100`,
   'hundred-board': `type: hundred-board\ntitle: "Qui suis-je ?"\ngenerator: tableauNombres\nparams:\n  mode: find\n  clues: [[dizaines, unites]]`,
   'target-blocks': `type: target-blocks\ntitle: "Les blocs cibles"\ngenerator: blocsCibles\nparams:\n  layout: deux\n  values: [1, 9]`,
   tangram: `type: tangram\ntitle: "Le tangram"\ngenerator: tangramFigure\nparams:\n  figures: [bateau, maison]`,

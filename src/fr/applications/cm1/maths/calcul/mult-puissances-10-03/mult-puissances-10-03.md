@@ -1,7 +1,7 @@
 ---
 type: number-check
 generator: multDecimales
-repeat: 10
+repeat: 6
 params:
   powers:
     - 10

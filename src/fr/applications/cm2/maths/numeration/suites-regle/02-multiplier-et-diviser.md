@@ -2,7 +2,7 @@
 type: sequence
 title: "Complète la suite."
 generator: suitesRegle
-repeat: 8
+repeat: 1
 params:
   mode: completer
   kind: multiplier

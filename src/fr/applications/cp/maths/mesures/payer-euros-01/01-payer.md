@@ -2,7 +2,7 @@
 type: money-pay
 title: "Paye la somme exacte."
 generator: payerSomme
-repeat: 8
+repeat: 6
 params:
   min: 100
   max: 2000

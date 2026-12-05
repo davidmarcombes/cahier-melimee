@@ -1,7 +1,7 @@
 ---
 type: jump-line
 generator: compterEnAvancant
-repeat: 5
+repeat: 3
 params:
   kind: temps
   step: 1

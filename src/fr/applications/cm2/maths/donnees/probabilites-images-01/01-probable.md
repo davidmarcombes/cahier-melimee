@@ -5,5 +5,5 @@ generator: hasardPossible
 params:
   levels: 5
   mix: true
-repeat: 2
+repeat: 1
 ---

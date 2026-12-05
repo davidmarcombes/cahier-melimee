@@ -147,7 +147,53 @@ function foldBox(R) {
   return [...dims].sort((a, b) => a - b);
 }
 
+// Every stack drawn in `html`, in order: [H…] or a problem string
+const readStacks = (html) => {
+  const out = [];
+  for (const svg of String(html).match(SVG_RE) || []) {
+    const H = readStack(svg);
+    if (typeof H === 'string') return H;
+    out.push(H);
+  }
+  return out.length ? out : 'no drawing';
+};
+const cubesIn = (H) => H.flat().reduce((s, v) => s + v, 0);
+
 const CUBE_CHECKS = {
+  // Volume in unit cubes: one stack, or a pavé drawn layer by layer (flat stacks, all alike)
+  volumeCubes: (e) => {
+    const stacks = readStacks(e.body);
+    if (typeof stacks === 'string') return stacks;
+    const out = [];
+    for (const H of stacks) {
+      const hid = hiddenColumn(H);
+      if (hid) out.push(hid);
+    }
+    if (stacks.length > 1) {
+      const key = (H) => H.map((r) => r.join('')).join('/');
+      if (stacks.some((H) => key(H) !== key(stacks[0]) || H.flat().some((h) => h !== 1)))
+        out.push('the layers are not flat and all alike');
+      const said = String(e.body).match(/(\d+) couches pareilles/);
+      if (!said || Number(said[1]) !== stacks.length)
+        out.push(`${stacks.length} layers drawn, the text says ${said && said[1]}`);
+    }
+    const n = stacks.reduce((s, H) => s + cubesIn(H), 0);
+    if (String(e.answers[0]) !== String(n)) out.push(`${n} cubes, declared ${e.answers[0]}`);
+    if (!/volume/.test(e.operation) || !/\?/.test(e.operation)) out.push(`operation « ${e.operation} »`);
+    return out.length ? out.join('; ') : null;
+  },
+  volumeComparer: (e) => {
+    const stacks = readStacks(e.body);
+    if (typeof stacks === 'string') return stacks;
+    if (stacks.length !== 2) return `${stacks.length} drawings`;
+    const out = stacks.map(hiddenColumn).filter(Boolean);
+    const [a, b] = stacks.map(cubesIn);
+    if (String(e.mcqChoices.slice(0, 2)) !== 'A,B' || !/même volume/.test(e.mcqChoices[2]))
+      out.push(`choices ${e.mcqChoices.join(' / ')}`);
+    const want = a === b ? 2 : a > b ? 0 : 1;
+    if (e.mcqAnswer !== want) out.push(`A ${a} cubes, B ${b}: answer ${want}, declared ${e.mcqAnswer}`);
+    return out.length ? out.join('; ') : null;
+  },
   compterCubes: (e) => {
     const H = readStack(e.body);
     if (typeof H === 'string') return H;

@@ -2,7 +2,7 @@
 type: number-check
 title: "Combien ?"
 generator: lireTableauNombre
-repeat: 7
+repeat: 3
 params:
   question: mix
 ---

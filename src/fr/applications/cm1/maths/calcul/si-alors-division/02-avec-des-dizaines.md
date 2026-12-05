@@ -2,7 +2,7 @@
 type: number-check
 title: "Si… alors…"
 generator: siAlorsDivision
-repeat: 8
+repeat: 2
 params:
   scale: 10
   holes: [dernier, milieu]

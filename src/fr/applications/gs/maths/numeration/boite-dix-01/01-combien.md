@@ -7,5 +7,5 @@ params:
   ask: combien
   min: 3
   max: 10
-repeat: 4
+repeat: 3
 ---

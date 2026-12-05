@@ -2,7 +2,7 @@
 type: mcq
 title: Lire les codes
 generator: proprietesFigure
-repeat: 5
+repeat: 3
 params:
   ask: triangle
   codes: true

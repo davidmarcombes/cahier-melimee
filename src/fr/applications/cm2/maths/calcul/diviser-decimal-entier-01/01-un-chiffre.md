@@ -2,7 +2,7 @@
 type: number-check
 title: "Calcule le quotient."
 generator: diviserDecimalParEntier
-repeat: 6
+repeat: 3
 params:
   divisors: [2, 3, 4, 5]
   maxDec: 1

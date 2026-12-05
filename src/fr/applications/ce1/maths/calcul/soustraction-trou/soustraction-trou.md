@@ -2,7 +2,7 @@
 type: number-check
 title: "Soustraction à trou"
 generator: "soustractionTrou"
-repeat: 10
+repeat: 6
 params:
   minResult: 0
   maxResult: 50

@@ -153,6 +153,26 @@ const SOLID_CHECKS = {
     const want = { faces: r.F, sommets: r.V, arêtes: r.E }[m[1]];
     return String(e.answers[0]) === String(want) ? null : `${m[1]}: ${want}, declared ${e.answers[0]}`;
   },
+  // Prints: the solid read back, its faces' shapes are the answers (a cone or a cylinder: the disc)
+  empreintesSolide: (e) => {
+    const PRINTS = {
+      cube: ['carre'],
+      pave: ['rectangle'],
+      pyramide: ['carre', 'triangle'],
+      prisme: ['triangle', 'rectangle'],
+      cylindre: ['disque'],
+      cone: ['disque'],
+    };
+    const pics = svgsOf(e.body);
+    if (pics.length !== 1) return `${pics.length} drawings in the body`;
+    const r = readSolid(pics[0]);
+    if (!r.kind || r.unclear.length) return r.unclear.join('; ') || 'not a solid';
+    if (!PRINTS[r.kind]) return `no prints for ${r.kind}`;
+    const shapes = e.tiles.map((t) => (String(t).match(/data-shape="(\w+)"/) || [])[1]);
+    const want = shapes.map((k, i) => (PRINTS[r.kind].includes(k) ? i : -1)).filter((i) => i >= 0);
+    const got = [...e.tileAnswers].sort((a, b) => a - b);
+    return String(want) === String(got) ? null : `${r.kind}: prints [${want}], declared [${got}]`;
+  },
   nommerSolide: (e) => {
     const choices = e.mcqChoices;
     if (new Set(choices).size !== choices.length) return 'two choices are the same';

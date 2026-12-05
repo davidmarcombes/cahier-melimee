@@ -2,7 +2,7 @@
 type: tile-select
 title: Les pentagones
 generator: trouverFormes
-repeat: 2
+repeat: 1
 params:
   target: pentagone
 ---

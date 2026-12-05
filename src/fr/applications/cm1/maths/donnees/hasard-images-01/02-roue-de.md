@@ -4,5 +4,5 @@ title: "La roue et le dé"
 generator: hasardPossible
 params:
   sources: [roue, de]
-repeat: 3
+repeat: 1
 ---

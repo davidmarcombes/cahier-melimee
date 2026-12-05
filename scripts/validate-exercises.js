@@ -81,6 +81,13 @@ const TYPE_SCHEMAS = {
   'number-hunt': { required: [] },
   'compare-groups': { required: [] },
   'fraction-paint': { required: ['numerator', 'denominator'] },
+  'fraction-wall': { required: ['generator'] },
+  'prob-tree': { required: ['generator'] },
+  'glisse-nombre': { required: ['generator'] },
+  partage: { required: ['generator'] },
+  'array-grid': { required: ['generator'] },
+  balance: { required: ['generator'] },
+  'prop-table': { required: ['generator'] },
   'count-objects': { required: [] },
   'emoji-equations': {
     required: [],
@@ -126,6 +133,8 @@ const TYPE_SCHEMAS = {
   'target-blocks': { required: ['generator'] },
   'hundred-board': { required: ['generator'] },
   'dice-game': { required: ['generator'] },
+  'report-cotes': { required: ['generator'] },
+  'story-steps': { required: ['generator'] },
   'strategy-game': { required: [], requireOneOf: [['total'], ['generator']], arrays: ['moves'] },
   picross: { required: [], requireOneOf: [['picture', 'name', 'emoji'], ['generator']], arrays: ['picture'] },
   'compte-est-bon': { required: [], requireOneOf: [['numbers', 'target'], ['generator']], arrays: ['numbers'] },
@@ -181,6 +190,7 @@ const { tgProblem } = require('./lib/tangram.js');
 const { tbProblem } = require('./lib/target-blocks.js');
 const { hbProblem } = require('./lib/hundred-board.js');
 const { dgProblem } = require('./lib/dice-game.js');
+const { rcProblem } = require('./lib/report-cotes.js');
 const { sgFirst, sgProblem } = require('./lib/strategy-game.js');
 const { Unparseable } = require('./lib/arith.js');
 
@@ -282,6 +292,10 @@ function validateGenerated(relMd, data, errors, bodyText = '') {
     }
     if (out.type === 'dice-game' && dgProblem(out.dg)) {
       errors.push(`${relMd}: generator "${name}" sets up a bad dice game — ${dgProblem(out.dg)}`);
+      return;
+    }
+    if (out.type === 'report-cotes' && rcProblem(out.rc)) {
+      errors.push(`${relMd}: generator "${name}" draws bad figures — ${rcProblem(out.rc)}`);
       return;
     }
     if (out.type === 'hundred-board' && hbProblem(out.hb)) {
@@ -402,6 +416,10 @@ function validateSeries(seriesDir, errors) {
     // two columns and no instruction (« Relie chaque horloge… » was missing in lire-heure-matching)
     if ((data.type || 'number-check') === 'matching' && !data.title && !bodyText && !data.generator)
       errors.push(`${relMd}: matching exercise has no title and no statement — say what to link`);
+
+    // The calculator is for CM1–CM2 problems only: before CM1 the calculation is what is learnt
+    if (data.calculator && !/\/(cm1|cm2)\//.test(relMd))
+      errors.push(`${relMd}: calculator: true outside CM1–CM2 — the calculation is the point at this level`);
 
     // Generated exercises: no static schema, run the generator instead
     if (data.generator) {
@@ -632,12 +650,12 @@ function validateSeries(seriesDir, errors) {
       if (blankCount === 0) errors.push(`${relMd}: number-strip needs at least one null cell`);
       if (blankCount !== data.answers.length)
         errors.push(`${relMd}: number-strip has ${blankCount} blank cells but ${data.answers.length} answers`);
-      if (data.choices.length < blankCount || data.choices.length > 10)
+      if ((!data.reuse && data.choices.length < blankCount) || data.choices.length > 10)
         errors.push(`${relMd}: number-strip needs at least one choice per blank and no more than 10 choices`);
       const answerIndexes = data.answers.map(Number);
       if (answerIndexes.some((idx) => !Number.isInteger(idx) || idx < 0 || idx >= data.choices.length))
         errors.push(`${relMd}: number-strip answers must be valid zero-based choice indexes`);
-      if (new Set(answerIndexes).size !== answerIndexes.length)
+      if (!data.reuse && new Set(answerIndexes).size !== answerIndexes.length)
         errors.push(`${relMd}: number-strip answers must use distinct choices`);
       const choiceLabels = data.choices.map((choice) => String(choice).replace(/\s+/g, ' ').trim().toLowerCase());
       if (new Set(choiceLabels).size !== choiceLabels.length)
@@ -646,6 +664,40 @@ function validateSeries(seriesDir, errors) {
         errors.push(`${relMd}: number-strip must contain between 3 and 10 cells`);
       if (data.cells.some((cell) => cell !== null && typeof cell !== 'string' && typeof cell !== 'number'))
         errors.push(`${relMd}: number-strip cells must be strings, numbers, or null`);
+      // invent: the pupil makes the pattern; the answers are one example, which must follow the rule
+      if (data.invent !== undefined) {
+        const rule = String(data.invent);
+        if (!/^(libre|[A-D]{2,4})$/.test(rule) || (rule !== 'libre' && rule[0] !== 'A'))
+          errors.push(`${relMd}: number-strip invent must be « libre » or a rhythm like ABB`);
+        if (!data.reuse) errors.push(`${relMd}: number-strip invent needs reuse: true`);
+        let k = 0;
+        const row = data.cells.map((cell) => (cell === null ? `#${data.answers[k++]}` : String(cell)));
+        const p = rule === 'libre' ? 0 : rule.length;
+        if (p) {
+          const letters = new Set(rule).size;
+          if (data.choices.length <= letters)
+            errors.push(`${relMd}: number-strip invent needs more pictures than letters`);
+          if (row.length < 2 * p) errors.push(`${relMd}: number-strip invent shows the rhythm fewer than twice`);
+          const pic = {};
+          const ok = row.every((v, i) => {
+            const L = rule[i % p];
+            if (!(L in pic)) {
+              if (Object.values(pic).includes(v)) return false;
+              pic[L] = v;
+            }
+            return pic[L] === v;
+          });
+          if (!ok) errors.push(`${relMd}: number-strip invent example does not follow ${rule}`);
+        } else {
+          const fits = [2, 3, 4].some(
+            (q) =>
+              2 * q <= row.length &&
+              new Set(row.slice(0, q)).size >= 2 &&
+              row.every((v, i) => i < q || v === row[i % q])
+          );
+          if (!fits) errors.push(`${relMd}: number-strip invent example is not a repeating motif`);
+        }
+      }
     }
 
     if (type === 'grid-board' && data.board)

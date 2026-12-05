@@ -1,4 +1,6 @@
+{# reuse (stripReuse): tiles are stamps, used as often as needed (copy / translate a pattern). body: the model above the strip #}
 <div x-show="cur.type === 'number-strip'" class="bg-surface-subtle rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-4 sm:p-6 mb-8">
+  <div x-show="cur.body" x-html="cur.body" class="js-number-strip-body prose dark:prose-invert text-center max-w-none mb-4 text-content-default"></div>
   {# Cells shrink to fit 9 on a phone; safe center keeps the first cell visible if a long strip still overflows #}
   <div class="flex [justify-content:safe_center] gap-1 sm:gap-2 overflow-x-auto pb-2" role="group" aria-label="Bande numérique">
     <template x-for="(cell, i) in (cur.stripCells || [])" :key="i">
@@ -47,13 +49,13 @@
 
   <div class="flex flex-wrap justify-center gap-3 mt-4" role="group" aria-label="Tuiles à placer">
     <template x-for="(choice, i) in (cur.stripChoices || [])" :key="i">
-      <button type="button" @click="stripChoose(i)" :disabled="solved || stripPlacements.includes(i)"
+      <button type="button" @click="stripChoose(i)" :disabled="solved || (!cur.stripReuse && stripPlacements.includes(i))"
         :aria-label="'Choisir la tuile ' + (i + 1)"
         class="js-number-strip-choice min-w-[4rem] min-h-[3.5rem] px-4 py-2 rounded-xl border-2 text-2xl font-bold transition-all active:scale-95"
         :class="{
           'border-primary-500 bg-primary-100 dark:bg-primary-900/40 ring-2 ring-primary-300': stripSelected === i,
           'border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-content-default hover:border-primary-400': stripSelected !== i,
-          'opacity-40 cursor-not-allowed': stripPlacements.includes(i)
+          'opacity-40 cursor-not-allowed': !cur.stripReuse && stripPlacements.includes(i)
         }"
         :style="kid ? '--n:' + symbolCount(choice) : ''"
       >

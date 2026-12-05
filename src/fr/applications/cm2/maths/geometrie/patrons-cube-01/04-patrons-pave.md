@@ -2,7 +2,7 @@
 type: tile-select
 title: "Les patrons du pavé"
 generator: patronsPave
-repeat: 3
+repeat: 1
 params:
   dims: [1, 3]
   count: 4

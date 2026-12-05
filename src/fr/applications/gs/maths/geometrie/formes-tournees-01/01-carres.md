@@ -10,5 +10,5 @@ params:
   count: 5
   answers: [2, 2]
   among: [triangle, disque, rectangle]
-repeat: 3
+repeat: 2
 ---

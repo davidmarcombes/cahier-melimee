@@ -8,5 +8,5 @@ params:
   corners: [4, 4]
   anchor: true
   paper: dots
-repeat: 2
+repeat: 1
 ---

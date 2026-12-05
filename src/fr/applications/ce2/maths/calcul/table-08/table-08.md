@@ -2,7 +2,7 @@
 type: number-check
 title: "Table de 8"
 generator: "multiplicationSimple"
-repeat: 10
+repeat: 6
 params:
   minA: 8
   maxA: 8

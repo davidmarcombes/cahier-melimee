@@ -2,7 +2,7 @@
 type: number-check
 title: "Divisions à trou"
 generator: "divisionTrou"
-repeat: 10
+repeat: 6
 params:
   minDivisor: 2
   maxDivisor: 9

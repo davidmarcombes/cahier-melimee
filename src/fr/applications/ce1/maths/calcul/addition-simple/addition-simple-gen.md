@@ -2,7 +2,7 @@
 type: number-check
 title: "Addition Simple"
 generator: "additionSimple"
-repeat: 10
+repeat: 6
 params:
   minA: 100
   maxA: 500

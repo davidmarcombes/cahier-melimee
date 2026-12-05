@@ -2,7 +2,7 @@
 type: true-false
 title: "Vrai ou faux ? — mélange"
 generator: vraiFauxOps
-repeat: 5
+repeat: 3
 params:
   ops: ['+', '-', '×', '÷']
   min: 1

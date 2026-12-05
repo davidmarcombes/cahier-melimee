@@ -2,7 +2,7 @@
 type: number-check
 title: "Soustractions"
 generator: "soustractionSimple"
-repeat: 10
+repeat: 6
 params:
   minA: 10
   maxA: 99

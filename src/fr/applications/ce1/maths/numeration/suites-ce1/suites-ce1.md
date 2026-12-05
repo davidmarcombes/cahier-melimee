@@ -2,7 +2,7 @@
 type: sequence
 title: "Complète la suite"
 generator: "compterDeNCE1"
-repeat: 10
+repeat: 6
 params:
   max: 100
 ---

@@ -2,7 +2,7 @@
 type: number-check
 title: "Découper : des mètres aux centimètres"
 generator: problemesDivision
-repeat: 6
+repeat: 1
 params:
   mode: coupe
   meters: true

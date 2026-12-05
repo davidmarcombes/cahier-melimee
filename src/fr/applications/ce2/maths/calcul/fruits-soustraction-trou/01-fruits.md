@@ -2,7 +2,7 @@
 type: number-check
 title: "Combien a-t-on enlevé ?"
 generator: comptageFruits
-repeat: 12
+repeat: 6
 params:
   mode: sub-trou
   totalMin: 3

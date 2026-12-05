@@ -2,7 +2,7 @@
 type: number-check
 title: "Calcule"
 generator: fractionDuNombre
-repeat: 10
+repeat: 6
 params:
   denominators: [2, 3, 4, 5, 6]
   numerator: 1

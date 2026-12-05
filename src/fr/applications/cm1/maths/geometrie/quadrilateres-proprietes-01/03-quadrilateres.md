@@ -2,7 +2,7 @@
 type: tile-select
 title: Les quadrilatères
 generator: trouverFormes
-repeat: 2
+repeat: 1
 params:
   target: quadrilatere
   count: 8

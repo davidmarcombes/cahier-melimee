@@ -5,5 +5,5 @@ generator: tracerGrille
 params:
   task: complete
   shapes: [rectangle, carre]
-repeat: 2
+repeat: 1
 ---

@@ -4,7 +4,7 @@ title: "Angles aigus"
 generator: trouverAngles
 params:
   target: aigu
-repeat: 2
+repeat: 1
 ---
 
 Un angle aigu est plus petit qu’un angle droit.
